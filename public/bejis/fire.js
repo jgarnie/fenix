@@ -71,7 +71,7 @@ export const FIRE = {
   pnoa: 'Ortofoto PNOA (reciente)',
   // vuelos PNOA históricos que cubren la zona (al acercar mucho sustituyen a Sentinel-2)
   ortos: [{ year: 2021, label: 'antes del incendio', pre: true }, { year: 2024, label: 'dos años después', pre: false }],
-  presets: [['antes|despues', 'Antes vs después'], ['despues|ahora', 'Después vs ahora'], ['antes|ahora', 'Antes vs ahora'], ['despues_swir|ahora_swir', 'Rebrote (falso color)'], ['orto2021|orto2024', 'Ortofotos 2021 vs 2024']],
+  presets: [['antes|despues', 'Antes vs después'], ['despues|ahora', 'Después vs ahora'], ['antes|ahora', 'Antes vs ahora'], ['despues_swir|ahora_swir', 'Recubrimiento (falso color)'], ['orto2021|orto2024', 'Ortofotos 2021 vs 2024']],
   official: { value: '16.824 ha', label: 'superficie oficial (estadística de incendios de la Generalitat), de ellas 11.644 no arboladas' },
   ceamRef: null,
   potential: '<b>carrascal</b>: mesomediterráneo en las zonas bajas y, en las altas, supramediterráneo con sabina albar',
@@ -90,7 +90,7 @@ export const FIRE = {
     const tot = c.reduce((a, x) => a + x.total, 0);
     return `Aquí sí es el momento: la imagen es de dos años después del incendio. Aun así, en el ${Math.round((c[0].total / tot) * 100)} % del área
     forestal quemada (${ha(c[0].total)}) la cobertura sigue por debajo del 30 %. Es una aproximación en los dos sentidos: el NDVI de pleno verano
-    se queda corto con el matorral bajo (coscoja, romero) y, a la vez, cuenta la hierba como si fuera leñosa. Conviene confirmarlo en campo antes de plantar.`;
+    se queda corto con el matorral bajo (coscoja, romero) y, a la vez, cuenta también la hierba. Conviene confirmarlo en campo antes de plantar.`;
   },
   timeline: `
       <div><b>15 ago – 13 sep 2022 · Incendio</b>Empieza el 15 de agosto en Bejís (la estadística de la Generalitat lo atribuye a un rayo) y obliga a desalojar a más de 1.500 vecinos de Bejís, El Toro, Teresa, Sacañet y Torás. Se da por extinguido el 13 de septiembre, con 16.824 ha.</div>

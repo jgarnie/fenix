@@ -28,10 +28,10 @@ Los cuatro usan el mismo visor (`public/app.js`); los textos propios de cada inc
 
 - **Antes / después / ahora:** comparador deslizante con imágenes Sentinel-2 (color natural y falso color) y ortofoto PNOA.
 - **Capas:** severidad del fuego (dNBR), monte público (catálogo de utilidad pública), vegetación previa (Mapa Forestal de España),
-  vegetación potencial (Mapa de Series de Vegetación de España, MITECO), riesgo de erosión, rebrote observado e incendios anteriores.
+  vegetación potencial (Mapa de Series de Vegetación de España, MITECO), riesgo de erosión, recubrimiento observado e incendios anteriores.
 - **Árboles quemados:** estimación a partir de las parcelas del Inventario Forestal Nacional dentro del área quemada.
 - **Términos municipales** y hectáreas quemadas en cada uno.
-- **Análisis de la Fundación CEAM** reproducidos con datos abiertos: sequedad de la vegetación antes del incendio, su criterio para decidir dónde reforzar la regeneración (30 % y 60 % de cobertura de leñosas rebrotadoras, evaluado a 1–2 años del incendio), los parajes que cita y una comparación de cifras.
+- **Análisis de la Fundación CEAM** reproducidos con datos abiertos: sequedad de la vegetación antes del incendio, su criterio para decidir dónde reforzar la regeneración (30 % y 60 % de recubrimiento vegetal total, de rebrotadoras o germinadoras, evaluado a 1–2 años del incendio), los parajes que cita y una comparación de cifras.
 - **Ficha de cada punto:** al pulsar el mapa, qué había, qué debería haber, de quién es, la viabilidad de recuperarlo y cómo actuar.
 - **Plan:** superficie y coste por actuación según el alcance. Los costes salen de tarifas forestales oficiales y se pueden editar.
 - **Para asistentes de IA:** pregúntale a Claude, ChatGPT u otros por los incendios o por un punto concreto. Ver [Úsalo con tu IA](#úsalo-con-tu-ia). Por dentro: resúmenes en JSON (`public/api/`) y un servidor MCP ([`mcp/`](mcp/README.md)).

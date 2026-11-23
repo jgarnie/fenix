@@ -874,12 +874,12 @@ ndvi_c = ndvi(scenes[FIRE["ceam"]])
 cloud_c = np.isin(scenes[FIRE["ceam"]]["scl"], [3, 8, 9, 10])
 
 # Criterio de la Fundación CEAM (manual Postfire-DSS) para reforzar la regeneración, que se
-# evalúa entre 1 y 2 años después del incendio: si las especies leñosas rebrotadoras cubren
-# más del 60 % del terreno la regeneración es favorable; por debajo del 30 % puede estudiarse
+# evalúa entre 1 y 2 años después del incendio: si la vegetación (rebrotadora o germinadora)
+# cubre más del 60 % del terreno la regeneración es favorable; por debajo del 30 % puede estudiarse
 # una plantación o siembra selectiva; entre ambos, se analiza caso a caso.
 # Aproximación por satélite de la cobertura vegetal absoluta (no relativa a la previa):
-# (NDVI ahora - suelo quemado) / (NDVI de vegetación densa - suelo quemado). El NDVI no
-# distingue leñosas de herbáceas, así que es una cota superior de la cobertura leñosa.
+# (NDVI ahora - suelo quemado) / (NDVI de vegetación densa - suelo quemado). El criterio es de
+# recubrimiento vegetal total; el NDVI lo aproxima, pero también cuenta la hierba.
 soil_ndvi = float(np.median(ndvi_a[inside & (sev >= 4)]))
 full_ndvi = float(np.percentile(ndvi_b[~inside & np.isin(veg, [1, 2, 3, 4, 5]) & ~cloud], 95))
 recov = np.clip((ndvi_c - soil_ndvi) / max(full_ndvi - soil_ndvi, 0.1), 0, 1) * 100

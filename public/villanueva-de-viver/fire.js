@@ -80,7 +80,7 @@ export const FIRE = {
   pnoa: 'Ortofoto PNOA (reciente)',
   // vuelos PNOA históricos que cubren la zona (al acercar mucho sustituyen a Sentinel-2)
   ortos: [{ year: 2021, label: 'antes del incendio', pre: true }, { year: 2024, label: 'un año después', pre: false }],
-  presets: [['antes|despues', 'Antes vs después'], ['despues|y2026', 'Después vs 3 años'], ['antes|y2026', 'Antes vs 3 años'], ['despues_swir|y2026_swir', 'Rebrote (falso color)'], ['orto2021|orto2024', 'Ortofotos 2021 vs 2024']],
+  presets: [['antes|despues', 'Antes vs después'], ['despues|y2026', 'Después vs 3 años'], ['antes|y2026', 'Antes vs 3 años'], ['despues_swir|y2026_swir', 'Recubrimiento (falso color)'], ['orto2021|orto2024', 'Ortofotos 2021 vs 2024']],
   official: { value: '4.723 ha', label: 'superficie provisional según la Generalitat (abril 2023), unas 840 de ellas en Aragón según el Gobierno de Aragón' },
   ceamRef: null,
   potential: '<b>carrascal</b> y, en las umbrías y zonas altas, <b>quejigar</b>',
@@ -99,7 +99,7 @@ export const FIRE = {
     const c = Object.values(S.ceam);
     const tot = c.reduce((a, x) => a + x.total, 0);
     return `La imagen de referencia es de dos años después del incendio (marzo de 2025), el plazo que propone el CEAM. En el ${Math.round((c[0].total / tot) * 100)} % del área
-    forestal quemada (${ha(c[0].total)}) la cobertura sigue por debajo del 30 %. Es una aproximación: en primavera el NDVI cuenta la hierba como si fuera leñosa
+    forestal quemada (${ha(c[0].total)}) la cobertura sigue por debajo del 30 %. Es una aproximación: en primavera el NDVI cuenta también la hierba
     y se queda corto con el regenerado de pino muy pequeño. Conviene confirmarlo en campo antes de plantar.`;
   },
   timeline: `

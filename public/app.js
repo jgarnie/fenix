@@ -243,9 +243,9 @@ const THEMES = {
   feas: { name: 'Viabilidad de recuperar la vegetación potencial', desc: 'Índice 0–100 (≈30 años)', inside: true,
     color: (i) => (G.feas[i] ? ramp(G.feas[i] / 100, ['#d73027', '#fc8d59', '#fee08b', '#91cf60', '#1a9850']) : null),
     legend: () => rampLegend(['#d73027', '#fc8d59', '#fee08b', '#91cf60', '#1a9850'], 'Baja', 'Alta') },
-  regrow: { name: 'Rebrote observado', desc: `Cambio de NDVI ${span(SC.despues, SC.ahora)}`, inside: true,
+  regrow: { name: 'Recubrimiento observado', desc: `Cambio de NDVI ${span(SC.despues, SC.ahora)}`, inside: true,
     color: (i) => ramp((ndviDiff(i) + 0.15) / 0.3, ['#8c510a', '#d8b365', '#f6e8c3', '#c7eae5', '#5ab4ac', '#01665e']),
-    legend: () => rampLegend(['#8c510a', '#d8b365', '#f6e8c3', '#c7eae5', '#5ab4ac', '#01665e'], 'Pierde verde', 'Rebrota') },
+    legend: () => rampLegend(['#8c510a', '#d8b365', '#f6e8c3', '#c7eae5', '#5ab4ac', '#01665e'], 'Pierde verde', 'Gana verde') },
   recur: { name: `Incendios anteriores (${FIRES_RANGE})`, desc: 'Nº de veces que ya ardió', inside: false,
     color: (i) => (val('recur', i) ? C.recur[Math.min(3, val('recur', i))] : null),
     legend: () => cats(C.recur, { 1: '1 incendio previo', 2: '2 incendios', 3: '3 o más' }) },
@@ -452,7 +452,7 @@ map.on('zoomend', () => {
 });
 
 // secciones del desplegable del comparador (las claves de IMAGES ya van en este orden)
-const imgGroup = (k) => (k === 'none' ? 'Mapa base' : IMAGES[k].tiles || IMAGES[k].wms ? 'Ortofotos' : k.endsWith('_swir') ? 'Falso color (rebrote)' : 'Imágenes de satélite');
+const imgGroup = (k) => (k === 'none' ? 'Mapa base' : IMAGES[k].tiles || IMAGES[k].wms ? 'Ortofotos' : k.endsWith('_swir') ? 'Falso color (recubrimiento)' : 'Imágenes de satélite');
 for (const side of ['left', 'right']) {
   const sel = $(`#cmp-${side}`);
   const groups = {};
@@ -868,7 +868,7 @@ function recoveryTable() {
     <h2>¿Es posible recuperarlo?</h2>
     ${bars(feas, byLabel(leg.feas, C.feas))}
     <p class="muted">Viabilidad de llegar a la vegetación potencial en ~30 años, combinando severidad, capacidad de rebrote
-    de lo que había, incendios previos, pendiente y el rebrote ya visible por satélite. Pulsa cualquier punto del mapa para ver su ficha.</p>
+    de lo que había, incendios previos, pendiente y el recubrimiento ya visible por satélite. Pulsa cualquier punto del mapa para ver su ficha.</p>
   `;
 }
 
@@ -1171,9 +1171,9 @@ $('#tab-como').addEventListener('click', (e) => {
     <b>uno o dos años después del incendio</b>, cuando se puede comprobar en campo qué ha rebrotado y cuánto pino ha nacido.
     ${typeof F.ceamNow === 'function' ? F.ceamNow(S, ha) : F.ceamNow}</div>` : `<div class="callout"><b>Protocolo de la Fundación CEAM</b> (manual Postfire-DSS). Las actuaciones de emergencia para conservar el suelo
     y regular el agua se hacen en las primeras semanas o meses, antes de las lluvias fuertes de otoño. El refuerzo de la regeneración se plantea
-    generalmente <b>entre uno y dos años después del incendio</b>, cuando se puede comprobar qué rebrota:
+    generalmente <b>entre uno y dos años después del incendio</b>, cuando se puede comprobar cuánto suelo ha vuelto a cubrir la vegetación:
     <ul>
-      <li>Si las especies leñosas rebrotadoras cubren <b>más del 60 %</b> del terreno, la regeneración es favorable y normalmente no hace falta reforzarla.</li>
+      <li>Si la vegetación (rebrotadora o germinadora) cubre <b>más del 60 %</b> del terreno, la regeneración es favorable y normalmente no hace falta reforzarla.</li>
       <li><b>Entre el 30 y el 60 %</b>, cada decisión se toma después de analizar la zona.</li>
       <li><b>Por debajo del 30 %</b>, puede estudiarse una plantación o siembra selectiva.</li>
       <li>Una regeneración natural de <b>1.000–3.000 pies por hectárea</b> puede considerarse suficiente.</li>
@@ -1264,10 +1264,10 @@ $('#tab-fuentes').innerHTML = `
     <li><b>Sequedad previa:</b> NDMI = (B8 − B11)/(B8 + B11), imágenes Sentinel-2 del ${F.fechasSequedad || `${day(SC.abril)} y del ${day(SC.antes)}`}${F.hideCeam ? '' : ', como el análisis de la Fundación CEAM'}. Se compara la media dentro del área quemada.</li>
     ${F.hideCeam ? '' : `<li><b>Criterio CEAM:</b> cobertura vegetal estimada = (NDVI ahora − NDVI de suelo quemado) / (NDVI de vegetación densa − NDVI de suelo quemado),
     con suelo quemado = ${fmt(S.soil_ndvi, 2)} (mediana tras el fuego en severidad alta) y vegetación densa = ${fmt(S.full_ndvi, 2)} (percentil 95 del bosque no quemado).
-    Umbrales del CEAM: 30 % y 60 % de cobertura de especies leñosas rebrotadoras. El NDVI no distingue leñosas de hierbas, así que es una aproximación;
+    Umbrales del CEAM: 30 % y 60 % de recubrimiento vegetal total (rebrotadoras o germinadoras); para frenar la erosión importa llegar al 30 % cuanto antes. El NDVI aproxima ese recubrimiento, pero también cuenta la hierba;
     el CEAM lo evalúa en campo.</li>`}
     <li><b>Erosión:</b> (clase de severidad − 1) × pendiente/25 %.</li>
-    <li><b>Viabilidad:</b> base según la cercanía entre lo que había y lo que debería haber; ajustes por severidad, recurrencia (−12 por incendio previo), pendiente &gt;50 %, solanas secas sobre rodeno y rebrote observado (+10).</li>
+    <li><b>Viabilidad:</b> base según la cercanía entre lo que había y lo que debería haber; ajustes por severidad, recurrencia (−12 por incendio previo), pendiente &gt;50 %, solanas secas sobre rodeno y recubrimiento observado (+10).</li>
   </ul>
 ${correccionesHtml()}
 ${F.fuentesCeam}

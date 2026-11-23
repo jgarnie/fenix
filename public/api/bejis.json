@@ -197,7 +197,7 @@
    "fuente": "IFN3 Castellón y Valencia (MITECO), pies mayores con diámetro ≥ 7,5 cm"
   }
  },
- "criterio_ceam_ahora": "Aquí sí es el momento: la imagen es de dos años después del incendio. Aun así, en el 60 % del área forestal quemada (9739 ha) la cobertura sigue por debajo del 30 %. Es una aproximación en los dos sentidos: el NDVI de pleno verano se queda corto con el matorral bajo (coscoja, romero) y, a la vez, cuenta la hierba como si fuera leñosa. Conviene confirmarlo en campo antes de plantar.",
+ "criterio_ceam_ahora": "Aquí sí es el momento: la imagen es de dos años después del incendio. Aun así, en el 60 % del área forestal quemada (9739 ha) la cobertura sigue por debajo del 30 %. Es una aproximación en los dos sentidos: el NDVI de pleno verano se queda corto con el matorral bajo (coscoja, romero) y, a la vez, cuenta también la hierba. Conviene confirmarlo en campo antes de plantar.",
  "plan": {
   "escenario": "Escenario por defecto del mapa: control de la erosión en todo el área quemada y actuaciones a largo plazo solo en monte público. Precios de tarifa forestal con recargo de encargo a VAERSA",
   "emergencia": {
@@ -434,7 +434,7 @@
   "severidad": "dNBR = NBR(antes) − NBR(después), con NBR = (B8 − B12)/(B8 + B12), Sentinel-2. Umbrales de Key & Benson (USGS): 0,10 · 0,27 · 0,44 · 0,66.",
   "vegetacion_potencial": "Serie de vegetación del Mapa de Series de Vegetación de España (Rivas-Martínez, 1987), escala nacional: indica la serie dominante de la zona, no la de cada ladera.",
   "erosion": "(clase de severidad − 1) × pendiente/25 %.",
-  "viabilidad": "Índice 0–100: cercanía entre la vegetación previa y la potencial, con ajustes por severidad, recurrencia, pendiente, solanas secas sobre rodeno y rebrote observado.",
+  "viabilidad": "Índice 0–100: cercanía entre la vegetación previa y la potencial, con ajustes por severidad, recurrencia, pendiente, solanas secas sobre rodeno y recubrimiento observado.",
   "ceam": "Cobertura vegetal estimada con NDVI respecto a suelo quemado y vegetación densa; umbrales del CEAM 30 % y 60 %. Aproximación: el CEAM lo evalúa en campo.",
   "arboles": "Densidad de las parcelas IFN3 por tipo de bosque × hectáreas quemadas, con mortalidad supuesta según severidad. Datos de campo de 2006."
  },

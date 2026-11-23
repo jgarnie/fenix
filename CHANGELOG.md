@@ -12,6 +12,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 Las cifras de cada versión pueden cambiar en la siguiente si se corrige un dato: al citar Fénix, indica la versión.
 
+## [Unreleased]
+
+### Cambiado
+- Terminología: «rebrote observado» pasa a «recubrimiento observado» y el criterio del CEAM se describe como recubrimiento
+  vegetal total (rebrotadoras o germinadoras), a sugerencia de investigadores del CEAM.
+
 ## [0.2.1] – 2026-11-20
 
 Correcciones de la primera revisión de la 0.2.0 (código, datos y textos, y pruebas de uso de la web y del MCP).
@@ -108,6 +114,7 @@ Primera versión publicada con número (extensión de Claude Desktop `fenix.mcpb
 - **API JSON** (`public/api/`) y **servidor MCP local** (`fenix-mcp`) con `listar_incendios`, `resumen_incendio`,
   `plan_restauracion`, `consultar_punto` y `buscar_municipio`; extensión de Claude Desktop (`fenix.mcpb`).
 
+[Unreleased]: https://github.com/jgarnie/fenix/compare/v0.2.1...HEAD
 [0.2.1]: https://github.com/jgarnie/fenix/compare/v0.1.0...v0.2.1
 [0.2.0]: https://github.com/jgarnie/fenix/compare/v0.1.0...v0.2.1
 [0.1.0]: https://github.com/jgarnie/fenix/releases/tag/v0.1.0

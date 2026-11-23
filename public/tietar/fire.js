@@ -83,7 +83,7 @@ export const FIRE = {
   pnoa: 'Ortofoto PNOA (antes)',
   // vuelos PNOA históricos que cubren la zona (al acercar mucho sustituyen a Sentinel-2); aún no hay vuelo posterior al incendio
   ortos: [{ year: 2023, label: 'antes del incendio', pre: true }],
-  presets: [['antes|despues', 'Antes vs después'], ['antes|ahora', 'Antes vs ahora'], ['despues_swir|ahora_swir', 'Rebrote (falso color)'], ['orto2023|despues', 'Ortofoto 2023 vs después']],
+  presets: [['antes|despues', 'Antes vs después'], ['antes|ahora', 'Antes vs ahora'], ['despues_swir|ahora_swir', 'Recubrimiento (falso color)'], ['orto2023|despues', 'Ortofoto 2023 vs después']],
   official: { value: '37.800 ha', label: 'superficie afectada según la Junta de Castilla y León (agosto 2026, estimación por satélite), de ellas 33.900 forestales' },
   ceamRef: null,
   potential: '<b>encinar</b> silicícola en las zonas bajas y <b>melojar</b> (roble melojo) en las altas',
