@@ -115,6 +115,7 @@ export const FIRE = {
         <li>el carrascal termomediterráneo (27c) sobre rodeno se mantiene, porque la revisión de 2011 (Rivas-Martínez y col., <i>Itinera Geobotanica</i> 18) reconoce su faciación sobre areniscas del rodeno con <i>Calicotome spinosa</i>;</li>
         <li>fondos de valle, depósitos de ladera y zonas sin dato geológico no se tocan.</li>
       </ul>
+      El sustrato usado se ve en la capa «Tipo de suelo (roca madre)», y el mapa geológico original en el comparador.
       Es una interpretación propia, no un dato oficial. Cambia también, en consecuencia, la actuación recomendada (la restauración activa del pinar quemado se plantea donde debería haber alcornocal) y la viabilidad.`];
   },
   fuentesOficial: '<li><b>Cifras oficiales</b> (9.568 ha, 89 km de perímetro, 4,2 M€): Centro de Coordinación de Emergencias y Generalitat, según prensa.</li>',

@@ -14,6 +14,9 @@ Las cifras de cada versión pueden cambiar en la siguiente si se corrige un dato
 
 ## [Unreleased]
 
+### Añadido
+- Capa «Tipo de suelo (roca madre)» y mapa geológico original del IGME en el comparador.
+
 ### Cambiado
 - Terminología: «rebrote observado» pasa a «recubrimiento observado» y el criterio del CEAM se describe como recubrimiento
   vegetal total (rebrotadoras o germinadoras), a sugerencia de investigadores del CEAM.

@@ -217,6 +217,9 @@ const C = {
     8: '#b39ddb', 9: '#e1d5ee', 10: '#f5eeb0', 11: '#8c8c8c', 12: '#a6cee3', 13: '#8dd3c7',
     14: '#3f6e3a', 15: '#9c8c4a', 16: '#5aae61', 17: '#8c6d31', 18: '#2d9f8f' },
   pot: Object.fromEntries(Object.entries(POT_INFO).map(([k, v]) => [k, v.color])),
+  // sustrato (capa sub): rodeno/granito rojizo, caliza gris azulado, arcillas y yesos malva, fondos de valle verde agua,
+  // cuaternario de ladera beis, detrítico terciario ocre
+  sub: { 1: '#c0533a', 2: '#a9bccf', 3: '#a67fc0', 4: '#6cc3b0', 5: '#e6d3a3', 6: '#cf9a2e' },
   eros: { 1: '#ffffcc', 2: '#fed976', 3: '#fd8d3c', 4: '#bd0026' },
   act: { 1: '#1a9850', 2: '#fee08b', 3: '#d73027', 4: '#bf812d', 5: '#d9d9d9' },
   feas: { 1: '#d73027', 2: '#fee08b', 3: '#1a9850' },
@@ -236,6 +239,8 @@ const THEMES = {
     color: (i) => C.veg[val('veg', i)], legend: () => cats(C.veg, leg.veg, used('veg')) },
   pot: { name: 'Vegetación que debería haber', desc: 'Mapa de Series de Vegetación de España (MITECO)', inside: false,
     color: (i) => C.pot[val('pot', i)], legend: () => potLegend() },
+  sub: { name: 'Tipo de suelo (roca madre)', desc: 'Mapa geológico GEODE 1:50.000 (IGME), simplificado', inside: false,
+    color: (i) => C.sub[val('sub', i)], legend: () => subLegend() },
   eros: { name: 'Riesgo de erosión', desc: 'Severidad × pendiente', inside: true,
     color: (i) => C.eros[val('eros', i)], legend: () => cats(C.eros, leg.eros) },
   act: { name: 'Actuación recomendada', desc: 'Modelo de decisión (pestaña Cómo)', inside: true,
@@ -295,6 +300,15 @@ function potLegend() {
       <svg class="pot-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <div class="pot-det" id="potd-${k}" hidden><div>${det}</div></div></div>`;
   }).join('') + '<small class="muted pot-hint">Pulsa una serie para ver sus especies. Superficie dentro del área quemada.</small>';
+}
+// leyenda del sustrato: clases presentes en la rejilla (la etiqueta de la clase 1 cambia según el incendio: rodeno o
+// granitos, de meta.legends) con su superficie dentro del área quemada, calculada de la propia rejilla
+function subLegend() {
+  const n = {}, all = new Set();
+  for (let i = 0; i < N; i++) { const v = G.sub[i]; if (!v) continue; all.add(v); if (G.inside[i]) n[v] = (n[v] || 0) + 1; }
+  return [...all].sort((a, b) => a - b).map((k) => `<div class="it"><span class="sw" style="background:${C.sub[k]}"></span><span class="pot-name">${leg.sub[k]}</span>
+    <span class="pot-ha">${n[k] ? ha(n[k] * PIX_HA) : ''}</span></div>`).join('')
+    + '<small class="muted pot-hint">Superficie dentro del área quemada. Compáralo con el original en el comparador («Mapa geológico IGME (original)»): allí el color indica la edad de la roca, no su tipo.</small>';
 }
 function togglePotRow(btn) {
   const det = document.getElementById(btn.getAttribute('aria-controls'));
@@ -389,12 +403,17 @@ const IMAGES = {
   pnoa: { label: F.pnoa, short: 'Ortofoto PNOA', a: F.pnoa.replace(/\s*\(.*$/, ''), b: (F.pnoa.match(/\((.*)\)/) || [])[1] || '', tiles: 'https://www.ign.es/wmts/pnoa-ma?layer=OI.OrthoimageCoverage&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/jpeg&TileMatrix={z}&TileCol={x}&TileRow={y}' },
   // ortofotos históricas del PNOA (25 cm): mucho más detalle que Sentinel-2 (10 m), pero una sola fecha por vuelo
   ...Object.fromEntries((F.ortos || []).map((o) => [`orto${o.year}`, { label: `Ortofoto ${o.year} · ${o.label}`, short: `Ortofoto ${o.year}`, a: `Ortofoto ${o.year}`, b: o.label, wms: `PNOA${o.year}`, pre: o.pre }])),
+  // mapa geológico original del IGME (WMS): para comparar con las clases simplificadas de la capa «Tipo de suelo»
+  igme: { label: 'Mapa geológico IGME (original)', short: 'Geológico IGME', a: 'Mapa geológico IGME', b: 'GEODE 1:50.000, original', geo: true },
   none: { label: 'Mapa base', a: 'Sin imagen', b: 'solo el mapa base' },
 };
+const IGME_WMS = 'https://mapas.igme.es/gis/services/Cartografia_Geologica/IGME_Geode_50/MapServer/WMSServer';
 const S2_ATTR = `Contiene datos modificados de <a href="https://www.copernicus.eu">Copernicus Sentinel</a> (${S2_YEARS})`;
 function makeImage(key, pane) {
   const d = IMAGES[key];
   if (d.tiles) return L.tileLayer(d.tiles, { pane, maxZoom: 19, attribution: 'PNOA: <a href="https://www.scne.es">CC BY 4.0 scne.es</a>' });
+  // capas 1 y 2 del WMS GEODE: recintos geológicos y contactos
+  if (d.geo) return L.tileLayer.wms(IGME_WMS, { layers: '1,2', format: 'image/png', transparent: true, pane, maxZoom: 19, attribution: 'Geología: <a href="https://www.igme.es">IGME-CSIC</a>, GEODE 1:50.000, CC BY 4.0' });
   if (d.wms) return L.tileLayer.wms('https://www.ign.es/wms/pnoa-historico', { layers: d.wms, format: 'image/jpeg', pane, maxZoom: 19, attribution: 'PNOA: <a href="https://www.scne.es">CC BY 4.0 scne.es</a>' });
   if (d.src) return L.imageOverlay(d.src, bounds, { pane, attribution: S2_ATTR });
   return null;
@@ -452,7 +471,7 @@ map.on('zoomend', () => {
 });
 
 // secciones del desplegable del comparador (las claves de IMAGES ya van en este orden)
-const imgGroup = (k) => (k === 'none' ? 'Mapa base' : IMAGES[k].tiles || IMAGES[k].wms ? 'Ortofotos' : k.endsWith('_swir') ? 'Falso color (recubrimiento)' : 'Imágenes de satélite');
+const imgGroup = (k) => (k === 'none' ? 'Mapa base' : IMAGES[k].geo ? 'Cartografía' : IMAGES[k].tiles || IMAGES[k].wms ? 'Ortofotos' : k.endsWith('_swir') ? 'Falso color (recubrimiento)' : 'Imágenes de satélite');
 for (const side of ['left', 'right']) {
   const sel = $(`#cmp-${side}`);
   const groups = {};
@@ -663,7 +682,7 @@ function showInfo(i, ll, byKeyboard = false) {
     ['Propiedad', o ? `${pill(C.owner[o], leg.owner[o])}${monte ? `<br><small>${[String(monte.properties.denominacion || '').trim(), String(monte.properties.num_up || '').trim() && `nº ${String(monte.properties.num_up).trim()}`, monte.properties.municipio].filter(Boolean).join(' · ')}</small>` : ''}` : 'No catalogado como monte público (probablemente privado)'],
     ['Municipio', G.mun[i] ? meta.municipios[G.mun[i] - 1] : 's/d'],
     ...(HAS_PN ? [[PARK_SHORT, G.pn[i] ? `Sí · ${F.park}` : 'No']] : []),
-    ['Sustrato', leg.sub[G.sub[i]] || 's/d'],
+    ['Tipo de suelo', leg.sub[G.sub[i]] || 's/d'],
     ['Altitud · pendiente', `${fmt(G.elev[i] * (meta.elev_step || 5) + (meta.elev_offset || 0))} m · ${fmt(G.slope[i])} %`],
     ['Incendios previos', fuegos.length ? fuegos.join(', ') : `Ninguno desde ${F.firesFrom}`],
     [`Sequedad ${month(SC.abril)} → ${month(SC.antes)}`, G.dndmi[i] ? `NDMI ${fmt((G.dndmi[i] - 100) / 100, 2)}` : 's/d'],
@@ -1190,7 +1209,7 @@ $('#tab-como').addEventListener('click', (e) => {
     <p class="muted">Series del <i>Mapa de Series de Vegetación de España</i> (Rivas-Martínez, 1987; MITECO) presentes en el área quemada, con su
     superficie dentro de ella. Las especies son las que nombra la descripción oficial de cada serie (Rivas-Martínez y col., 2011). Indican hacia dónde
     evolucionaría el bosque; no son una lista de plantación, que debe decidir un técnico con planta de la región de procedencia local.
-    ${F.correcciones ? ' En este incendio la serie se ha corregido según el sustrato en parte del área: ver <a href="#correcciones" class="to-correcciones">Correcciones propias</a> en Fuentes.' : ''}</p>
+    ${F.correcciones ? ' En este incendio la serie se ha corregido según el sustrato (capa «Tipo de suelo (roca madre)») en parte del área: ver <a href="#correcciones" class="to-correcciones">Correcciones propias</a> en Fuentes.' : ''}</p>
     <table class="series-table">
       <thead><tr><th scope="col">Serie</th><th scope="col" class="num">Superficie</th><th scope="col">Especies que la definen</th></tr></thead>
       <tbody>${used('pot').filter((k) => k !== 7).map((k) => { const p = POT_INFO[k]; return `<tr>
@@ -1243,7 +1262,8 @@ $('#tab-fuentes').innerHTML = `
     <li><b>Vegetación previa:</b> Mapa Forestal de España 1:50.000 (MITECO), servido por el ICV.</li>`}
     <li><b>Vegetación potencial:</b> <a href="https://www.miteco.gob.es/es/biodiversidad/servicios/banco-datos-naturaleza/informacion-disponible/memoria_mapa_series_veg_descargas.html" target="_blank" rel="noopener">Mapa de Series de Vegetación de España</a> (S. Rivas-Martínez, 1987), Banco de Datos de la Naturaleza, MITECO.
     Especies y revisión: Rivas-Martínez, S. y col. (2007, 2011). <i>Mapa de series, geoseries y geopermaseries de vegetación de España.</i> Itinera Geobotanica 17: 5-436 y 18(1): 5-424.</li>
-    <li><b>Geología:</b> <a href="https://mapas.igme.es/gis/rest/services/Cartografia_Geologica/IGME_Geode_50/MapServer" target="_blank" rel="noopener">IGME GEODE 1:50.000</a>.</li>
+    <li><b>Geología:</b> <a href="https://mapas.igme.es/gis/rest/services/Cartografia_Geologica/IGME_Geode_50/MapServer" target="_blank" rel="noopener">IGME GEODE 1:50.000</a>.
+    Simplificada en seis clases en la capa «Tipo de suelo (roca madre)»; el mapa original se puede ver en el comparador («Mapa geológico IGME (original)»).</li>
     <li><b>Relieve:</b> Copernicus DEM GLO-30.</li>
     ${F.fuentesOtras || `<li><b>Incendios ${FIRES_RANGE}</b>, <b>Parque Natural</b> y <b>términos municipales</b>: Generalitat Valenciana (ICV).</li>`}
     <li><b>Árboles:</b> <a href="https://www.miteco.gob.es/es/biodiversidad/servicios/banco-datos-naturaleza/informacion-disponible/ifn3_base_datos_1_25.html" target="_blank" rel="noopener">Tercer Inventario Forestal Nacional (IFN3), ${F.ifnProv}</a>, MITECO.</li>
