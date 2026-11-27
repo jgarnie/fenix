@@ -2,7 +2,7 @@
  "slug": "tietar",
  "nombre": "Tiétar después del fuego",
  "subtitulo": "Incendio de Burgohondo · Alberche y valle del Tiétar · julio 2026",
- "descripcion": "Mapa de los incendios de Burgohondo, el valle del Tiétar y el oeste de Madrid (julio 2026): antes y después, monte público, vegetación previa y potencial, y plan de restauración.",
+ "descripcion": "Mapa de los incendios de Burgohondo, el valle del Tiétar y el oeste de Madrid (julio 2026): antes y después, monte público, vegetación previa y potencial, tipo de suelo, pendiente y riesgo de erosión, incendios previos y plan de restauración.",
  "anyo": 2026,
  "mapa": "https://jgarnie.github.io/fenix/tietar/",
  "dataUrl": "https://jgarnie.github.io/fenix-data/tietar/data/",

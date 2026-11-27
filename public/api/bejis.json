@@ -2,7 +2,7 @@
  "slug": "bejis",
  "nombre": "Bejís después del fuego",
  "subtitulo": "Incendio de Bejís · Alto Palancia · agosto 2022",
- "descripcion": "Mapa del incendio de Bejís (agosto 2022): antes, después y cuatro años más tarde; monte público, vegetación previa y potencial, y plan de restauración.",
+ "descripcion": "Mapa del incendio de Bejís (agosto 2022): antes, después y cuatro años más tarde; monte público, vegetación previa y potencial, tipo de suelo, pendiente y riesgo de erosión, incendios previos y plan de restauración.",
  "anyo": 2022,
  "mapa": "https://jgarnie.github.io/fenix/bejis/",
  "dataUrl": "https://jgarnie.github.io/fenix-data/bejis/data/",

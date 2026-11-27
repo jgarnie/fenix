@@ -26,13 +26,18 @@ Mapas interactivos de cuatro grandes incendios forestales:
 
 Los cuatro usan el mismo visor (`public/app.js`); los textos propios de cada incendio están en su `fire.js`.
 
-- **Antes / después / ahora:** comparador deslizante con imágenes Sentinel-2 (color natural y falso color) y ortofoto PNOA.
+- **Antes / después / ahora:** comparador deslizante con imágenes Sentinel-2 (color natural y falso color), ortofoto PNOA
+  y el mapa geológico original del IGME.
 - **Capas:** severidad del fuego (dNBR), monte público (catálogo de utilidad pública), vegetación previa (Mapa Forestal de España),
-  vegetación potencial (Mapa de Series de Vegetación de España, MITECO), riesgo de erosión, recubrimiento observado e incendios anteriores.
+  vegetación potencial (Mapa de Series de Vegetación de España, MITECO), tipo de suelo (roca madre, simplificado del mapa geológico
+  GEODE 1:50.000 del IGME), riesgo de erosión (severidad × pendiente), recubrimiento observado e incendios anteriores.
+- **Incendios previos (reincendio):** cuántas veces había ardido cada punto y en qué año. Donde el anterior fue hace menos de
+  15 años, el pinar aún era joven y es probable que no se regenere solo (puede hacer falta actuar); la API y el MCP lo separan
+  en las zonas prioritarias.
 - **Árboles quemados:** estimación a partir de las parcelas del Inventario Forestal Nacional dentro del área quemada.
 - **Términos municipales** y hectáreas quemadas en cada uno.
 - **Análisis de la Fundación CEAM** reproducidos con datos abiertos: sequedad de la vegetación antes del incendio, su criterio para decidir dónde reforzar la regeneración (30 % y 60 % de recubrimiento vegetal total, de rebrotadoras o germinadoras, evaluado a 1–2 años del incendio), los parajes que cita y una comparación de cifras.
-- **Ficha de cada punto:** al pulsar el mapa, qué había, qué debería haber, de quién es, la viabilidad de recuperarlo y cómo actuar.
+- **Ficha de cada punto:** al pulsar el mapa, qué había, qué debería haber, de quién es, tipo de suelo, altitud y pendiente, incendios previos, la viabilidad de recuperarlo y cómo actuar.
 - **Plan:** superficie y coste por actuación según el alcance. Los costes salen de tarifas forestales oficiales y se pueden editar.
 - **Para asistentes de IA:** pregúntale a Claude, ChatGPT u otros por los incendios o por un punto concreto. Ver [Úsalo con tu IA](#úsalo-con-tu-ia). Por dentro: resúmenes en JSON (`public/api/`) y un servidor MCP ([`mcp/`](mcp/README.md)).
 

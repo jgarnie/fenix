@@ -275,7 +275,7 @@ a{color:var(--accent)}code{background:var(--code);padding:2px 5px;border-radius:
 function landing(origin) {
   return page('Fénix MCP', `
 <h1>🔥 Fénix para asistentes de IA</h1>
-<p class="muted">Datos de incendios forestales en España (área quemada, severidad, vegetación antes y potencial, monte público, plan de restauración)
+<p class="muted">Datos de incendios forestales en España (área quemada, severidad, vegetación antes y potencial, monte público, sustrato, pendiente y riesgo de erosión, incendios previos, plan de restauración)
 para preguntar a tu IA. Mapas: <a href="https://jgarnie.github.io/fenix/">jgarnie.github.io/fenix</a></p>
 
 <h2>Dirección del conector (MCP)</h2>

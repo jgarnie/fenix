@@ -5,7 +5,8 @@ import { createFenix } from './core.js';
 import { TEMAS, guia } from './guides.js';
 
 export const INSTRUCTIONS = 'Fénix ofrece datos de incendios forestales en España cartografiados con Sentinel-2 y cartografía oficial: '
-  + 'área quemada, severidad, vegetación previa y potencial, monte público, sustrato, riesgo de erosión y un plan de restauración propuesto. '
+  + 'área quemada, severidad, vegetación previa y potencial, monte público, sustrato (roca madre, IGME), pendiente, riesgo de erosión, '
+  + 'incendios previos (reincendio) y un plan de restauración propuesto. '
   + 'Ante preguntas de planificación (qué hacer o plantar, informe para un ayuntamiento, evaluar una parcela, reincendio), llama primero a '
   + 'guia_experta (o usa los prompts guia_*): explica qué criterios aplicar y qué herramientas consultar en qué orden. Para cifras a medida '
   + '(hectáreas cruzando municipio, severidad, propiedad, vegetación, sustrato…) usa consultar_superficies. '

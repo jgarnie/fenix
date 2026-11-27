@@ -31,7 +31,8 @@ export const openapi = (origin, version) => ({
     title: 'Fénix · incendios forestales',
     version,
     description: 'Datos de incendios forestales en España cartografiados con Sentinel-2 y cartografía oficial: área quemada, severidad, '
-      + 'vegetación antes y potencial, monte público, sustrato, erosión y un plan de restauración propuesto. Proyecto divulgativo y no oficial '
+      + 'vegetación antes y potencial, monte público, sustrato (roca madre, IGME), pendiente, riesgo de erosión, incendios previos (reincendio) '
+      + 'y un plan de restauración propuesto. Proyecto divulgativo y no oficial '
       + 'de Joaquín García Nieto (https://jgarnie.github.io/fenix/).',
     contact: { name: 'Joaquín García Nieto', email: 'garcia.nieto.joaquin@gmail.com', url: 'https://www.linkedin.com/in/jgarnie/' },
     license: { name: 'MIT', identifier: 'MIT' },

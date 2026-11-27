@@ -20,6 +20,9 @@ Las cifras de cada versión pueden cambiar en la siguiente si se corrige un dato
 ### Cambiado
 - Terminología: «rebrote observado» pasa a «recubrimiento observado» y el criterio del CEAM se describe como recubrimiento
   vegetal total (rebrotadoras o germinadoras), a sugerencia de investigadores del CEAM.
+- Las descripciones de la web (meta/og/twitter de cada incendio, tarjeta Autor), del README, de `public/api/` y del MCP
+  (instrucciones, `package.json`, `manifest.json`, OpenAPI y portada del Worker) mencionan ya el tipo de suelo (roca madre,
+  geología IGME), la pendiente, el riesgo de erosión y los incendios previos (reincendio).
 
 ## [0.2.1] – 2026-11-20
 

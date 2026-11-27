@@ -2,8 +2,8 @@
 
 Servidor [MCP](https://modelcontextprotocol.io) de **Fénix**, los mapas de incendios forestales en España después del fuego
 (https://jgarnie.github.io/fenix/). Permite que un asistente de IA (Claude, ChatGPT, Cursor…) consulte los datos de los
-incendios cartografiados: área quemada, severidad, vegetación que había y la que debería haber, monte público, sustrato,
-erosión y el plan de restauración propuesto.
+incendios cartografiados: área quemada, severidad, vegetación que había y la que debería haber, monte público, sustrato
+(roca madre, IGME), pendiente y riesgo de erosión, incendios previos (reincendio) y el plan de restauración propuesto.
 
 Es un proyecto divulgativo e independiente de **Joaquín García Nieto**
 ([LinkedIn](https://www.linkedin.com/in/jgarnie/) · garcia.nieto.joaquin@gmail.com). **No es una fuente oficial**: las

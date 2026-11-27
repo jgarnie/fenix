@@ -1344,7 +1344,7 @@ $('#tab-fuentes').insertAdjacentHTML('beforeend', `<div class="author-card" id="
   <div class="author-cta">
     <h3>¿Necesitas el mapa de otro incendio (o de tu municipio)?</h3>
     <p>Hago mapas como estos para ayuntamientos, asociaciones, periodistas y propietarios: cualquier incendio de España,
-    con la misma metodología (antes y después, severidad, monte público, vegetación y plan de restauración).</p>
+    con la misma metodología (antes y después, severidad, monte público, vegetación, tipo de suelo, pendiente y riesgo de erosión, incendios previos y plan de restauración).</p>
     <a class="cta-btn" href="${MAP_REQUEST}">Pedir un mapa</a>
     <p class="muted">Proyecto divulgativo e independiente, no es una fuente oficial.</p>
   </div>
