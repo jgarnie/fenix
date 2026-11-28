@@ -25,16 +25,43 @@
   <meta name="theme-color" content="#1d211e">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%94%A5%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="../vendor/leaflet/leaflet.css">
-  <!-- código y estilos siempre en su última versión (los datos sí se cachean) -->
-  <script>document.write('<link rel="stylesheet" href="../style.css?v=' + Date.now() + '">');</script>
+  <!-- Código y estilos: una sola marca de versión (FENIX_V) para app.js, fire.js, series.js, summary.js y style.css. La escribe
+       scripts/stamp_assets.mjs (versión + huella del contenido; la ejecutan bump_version.mjs y el despliegue de Pages):
+       el navegador los guarda en caché entre visitas y un cambio de código cambia la marca y los vuelve a pedir.
+       Los cuatro módulos se piden a la vez (modulepreload) y los datos de la primera vista se descargan ya desde aquí:
+       app.js (loadData) reutiliza window.FENIX_PRE. Si cambia la lista de ficheros, la carpeta de datos (dataDir en
+       fire.js) o el slug de la API, cambiarlo también aquí; si no coinciden, app.js los vuelve a descargar. -->
+  <script>
+    (function (root, dir, slug) {
+      var stamp = '0.3.0-a6066728'; // scripts/stamp_assets.mjs (no editar a mano)
+      // en local (localhost) siempre la última versión, sin caché, para poder editar y recargar
+      var v = window.FENIX_V = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ? String(Date.now()) : stamp;
+      document.write('<link rel="stylesheet" href="' + root + 'style.css?v=' + v + '">');
+      [root + 'app.js', 'fire.js', root + 'series.js', root + 'summary.js'].forEach(function (m) {
+        document.write('<link rel="modulepreload" href="' + m + '?v=' + v + '">');
+      });
+      var base = location.hostname.endsWith('github.io') ? location.origin + '/fenix-data/' + dir + '/data/' : new URL('data/', location.href).href;
+      var pre = window.FENIX_PRE = {};
+      // primera vista: meta.json, máscara del área quemada (grid/inside), capas vectoriales y tabla de superficies (api/);
+      // el resto de capas de la rejilla las pide app.js cuando hacen falta
+      ['meta.json', 'grid/index.json', 'grid/inside.bin.gz', 'montes.geojson', 'perimetro.geojson', 'parque_natural.geojson',
+        'incendios_previos.geojson', 'municipios.geojson', 'ceam_zonas.geojson'].map(function (f) { return base + f; })
+        .concat(new URL(root + 'api/' + slug + '.superficies.json', location.href).href).forEach(function (u) {
+          var p = pre[u] = fetch(u);
+          p.catch(function () {}); // el error lo gestiona app.js (vuelve a intentarlo y, si falla, «Reintentar»)
+        });
+    })('../', 'villanueva-de-viver', 'villanueva-de-viver');
+  </script>
 </head>
-<body>
+<body class="is-loading">
   <aside id="panel">
     <button class="sheet-handle" id="sheet-handle" aria-label="Expandir o contraer el panel" aria-expanded="false"><span></span></button>
     <header class="brand">
       <div>
         <h1>Alto Mijares después del fuego</h1>
         <p class="sub">Incendio de Villanueva de Viver · Castellón y Teruel · marzo 2023</p>
+        <!-- hueco del selector «Incendio:» (lo pone app.js): misma altura, para que el resumen no salte al llegar -->
+        <div class="fire-switch fire-switch-ph" aria-hidden="true"><span class="sel-btn fire">&nbsp;</span></div>
       </div>
     </header>
 
@@ -46,7 +73,66 @@
       <button role="tab" data-tab="fuentes">Fuentes</button>
     </nav>
 
-    <section class="tab active" id="tab-resumen"></section>
+    <!-- resumen prerenderizado (scripts/prerender_summary.mjs, mismo HTML que app.js con summary.js): se ve antes de que
+         llegue app.js; app.js lo deja tal cual si data-prerender coincide con la huella del HTML que genera, si no lo repinta -->
+    <section class="tab active" id="tab-resumen" data-prerender="30ccec50"><!-- prerender:summary (scripts/prerender_summary.mjs; datos de 2026-11-20, no editar a mano) -->
+    <div class="kpis">
+      <div class="kpi accent"><b>4.723 ha</b><span>superficie provisional según la Generalitat (abril 2023), unas 840 de ellas en Aragón según el Gobierno de Aragón</span></div>
+      <div class="kpi"><b>4524 ha</b><span>área quemada cartografiada por satélite (Copernicus EMSR656)</span></div>
+      <div class="kpi"><b>4044 ha</b><span>de esa área era forestal (89 %)</span></div>
+      
+      <div class="kpi accent"><b>500 ha</b><span>es monte público catalogado (11,0 %)</span></div>
+      <div class="kpi"><b>359 ha</b><span>ya había ardido al menos una vez desde 1993</span></div>
+      <div class="kpi accent"><b>≈ 1,1 M árboles</b><span>en la zona quemada (entre 0,8 M y 1,5 M)</span></div>
+      <div class="kpi accent"><b>≈ 0,7 M muertos</b><span>casi todos pinos carrascos; carrascas y quejigos rebrotan</span></div>
+    </div>
+    <div class="callout">
+      <b>En pocas palabras.</b> El 47 % del área ardió con severidad moderada-alta o alta.
+      Antes dominaban los pinares (3323 ha), pero en la mayor parte de este terreno la vegetación natural sería
+      <b>carrascal</b> y, en las umbrías y zonas altas, <b>quejigar</b>. Es viable recuperar esa vegetación en
+      <b>3222 ha</b> (80 % del área forestal), parte de forma natural y parte con ayuda.
+      El 11 % es <b>monte público</b>, donde la Generalitat o el Gobierno de Aragón puede actuar directamente; en el resto, sobre todo privado, hacen falta acuerdos con los propietarios.
+      <br><br>El fuego empezó en Villanueva de Viver, pero casi todo lo que ardió está en Puebla de Arenoso, Montanejos y Montán, y unas 850 ha en
+    San Agustín y Olba (Teruel). Era sobre todo pinar adulto de pino carrasco nacido en bancales abandonados, que regenera bien por semilla:
+    el reto es más evitar masas demasiado densas que reforestar.
+    </div>
+    <h2>Severidad del fuego</h2>
+    <div class="bars"><div class="bar"><div class="lbl"><span class="sw" style="background:#4d9221"></span><span title="No quemado">No quemado</span></div><div class="val">238 ha</div><div class="track"><div class="fill" style="width:16.206098557037844%;background:#4d9221"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#fee08b"></span><span title="Baja">Baja</span></div><div class="val">790 ha</div><div class="track"><div class="fill" style="width:53.77075959705962%;background:#fee08b"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#fdae61"></span><span title="Moderada-baja">Moderada-baja</span></div><div class="val">1384 ha</div><div class="track"><div class="fill" style="width:94.1736999727743%;background:#fdae61"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#f46d43"></span><span title="Moderada-alta">Moderada-alta</span></div><div class="val">1469 ha</div><div class="track"><div class="fill" style="width:100%;background:#f46d43"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#a50026"></span><span title="Alta">Alta</span></div><div class="val">647 ha</div><div class="track"><div class="fill" style="width:44.064797168527086%;background:#a50026"></div></div></div></div>
+    <h2>Qué había antes</h2>
+    <div class="bars"><div class="bar"><div class="lbl"><span class="sw" style="background:#1b9e77"></span><span title="Pinar de rodeno (P. pinaster)">Pinar de rodeno (P. pinaster)</span></div><div class="val">24 ha</div><div class="track"><div class="fill" style="width:0.7465483850815268%;background:#1b9e77"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#66a61e"></span><span title="Pinar de pino carrasco">Pinar de pino carrasco</span></div><div class="val">3201 ha</div><div class="track"><div class="fill" style="width:100%;background:#66a61e"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#a6d854"></span><span title="Bosque mixto pino + frondosas">Bosque mixto pino + frondosas</span></div><div class="val">87 ha</div><div class="track"><div class="fill" style="width:2.7144374336227903%;background:#a6d854"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#00582a"></span><span title="Encinar, quejigar y frondosas">Encinar, quejigar y frondosas</span></div><div class="val">96 ha</div><div class="track"><div class="fill" style="width:3.0111826076091712%;background:#00582a"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#1f78b4"></span><span title="Bosque de ribera">Bosque de ribera</span></div><div class="val">24 ha</div><div class="track"><div class="fill" style="width:0.7621665521334415%;background:#1f78b4"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#b39ddb"></span><span title="Matorral">Matorral</span></div><div class="val">125 ha</div><div class="track"><div class="fill" style="width:3.9107890297994627%;background:#b39ddb"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#e1d5ee"></span><span title="Pastizal-matorral">Pastizal-matorral</span></div><div class="val">432 ha</div><div class="track"><div class="fill" style="width:13.490972699443994%;background:#e1d5ee"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#f5eeb0"></span><span title="Agrícola">Agrícola</span></div><div class="val">463 ha</div><div class="track"><div class="fill" style="width:14.468669956893859%;background:#f5eeb0"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#8c8c8c"></span><span title="Artificial / minería">Artificial / minería</span></div><div class="val">6 ha</div><div class="track"><div class="fill" style="width:0.19991253826450928%;background:#8c8c8c"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#a6cee3"></span><span title="Agua / humedal">Agua / humedal</span></div><div class="val">14 ha</div><div class="track"><div class="fill" style="width:0.44980321109514587%;background:#a6cee3"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#8dd3c7"></span><span title="Otros arbolados">Otros arbolados</span></div><div class="val">44 ha</div><div class="track"><div class="fill" style="width:1.3587805335165866%;background:#8dd3c7"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#3f6e3a"></span><span title="Pinar de montaña (P. nigra, P. sylvestris)">Pinar de montaña (P. nigra, P. sylvestris)</span></div><div class="val">11 ha</div><div class="track"><div class="fill" style="width:0.33735240832135943%;background:#3f6e3a"></div></div></div></div>
+    <h2>Qué debería haber (vegetación potencial)</h2>
+    <div class="bars"><div class="bar"><div class="lbl"><span class="sw" style="background:#5a5a1e"></span><span title="Carrascal mesomediterráneo">Carrascal mesomediterráneo</span></div><div class="val">3270 ha</div><div class="track"><div class="fill" style="width:100%;background:#5a5a1e"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#0571b0"></span><span title="Vegetación de ribera">Vegetación de ribera</span></div><div class="val">24 ha</div><div class="track"><div class="fill" style="width:0.7462686567164178%;background:#0571b0"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#d9d9d9"></span><span title="Uso no forestal">Uso no forestal</span></div><div class="val">484 ha</div><div class="track"><div class="fill" style="width:14.79997553217519%;background:#d9d9d9"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#4d9221"></span><span title="Quejigar">Quejigar</span></div><div class="val">750 ha</div><div class="track"><div class="fill" style="width:22.950819672131146%;background:#4d9221"></div></div></div></div>
+    <h2>Por municipio</h2>
+    <div class="bars"><div class="bar"><div class="lbl"><span class="sw" style="background:#7a6a5a"></span><span title="Puebla de Arenoso">Puebla de Arenoso</span></div><div class="val">1590 ha</div><div class="track"><div class="fill" style="width:100%;background:#7a6a5a"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#7a6a5a"></span><span title="Montanejos">Montanejos</span></div><div class="val">1001 ha</div><div class="track"><div class="fill" style="width:62.935479813859885%;background:#7a6a5a"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#7a6a5a"></span><span title="Montán">Montán</span></div><div class="val">766 ha</div><div class="track"><div class="fill" style="width:48.138598918375045%;background:#7a6a5a"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#7a6a5a"></span><span title="San Agustín">San Agustín</span></div><div class="val">738 ha</div><div class="track"><div class="fill" style="width:46.41554521443844%;background:#7a6a5a"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#7a6a5a"></span><span title="Fuente la Reina">Fuente la Reina</span></div><div class="val">207 ha</div><div class="track"><div class="fill" style="width:13.042384605709973%;background:#7a6a5a"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#7a6a5a"></span><span title="Olba">Olba</span></div><div class="val">139 ha</div><div class="track"><div class="fill" style="width:8.747327380203746%;background:#7a6a5a"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#7a6a5a"></span><span title="Villanueva de Viver">Villanueva de Viver</span></div><div class="val">87 ha</div><div class="track"><div class="fill" style="width:5.4835869701924285%;background:#7a6a5a"></div></div></div></div>
+    <p class="muted">Superficie vista quemada por satélite (Copernicus); el reparto oficial por municipio puede ser distinto. Incluye los términos de Aragón.</p>
+    <h2>¿Cuántos árboles ardieron?</h2>
+    <table><thead><tr><th>Tipo de bosque</th><th>ha</th><th>árboles/ha</th><th>árboles</th></tr></thead><tbody>
+      <tr><td><a class="wk" href="https://es.wikipedia.org/wiki/Pinus_pinaster" target="_blank" rel="noopener" title="Pinus pinaster en Wikipedia (se abre en otra pestaña)">Pinar de rodeno (P. pinaster)</a></td><td>24</td><td>968</td><td>23.000</td></tr><tr><td><a class="wk" href="https://es.wikipedia.org/wiki/Pinus_halepensis" target="_blank" rel="noopener" title="Pinus halepensis en Wikipedia (se abre en otra pestaña)">Pinar de pino carrasco</a></td><td>3199</td><td>331</td><td>1.059.000</td></tr><tr><td><a class="wk" href="https://es.wikipedia.org/wiki/Bosque_mixto" target="_blank" rel="noopener" title="Bosque mixto en Wikipedia (se abre en otra pestaña)">Bosque mixto pino + frondosas</a></td><td>87</td><td>250</td><td>22.000</td></tr><tr><td><a class="wk" href="https://es.wikipedia.org/wiki/Quercus_rotundifolia" target="_blank" rel="noopener" title="Quercus rotundifolia en Wikipedia (se abre en otra pestaña)">Encinar</a>, <a class="wk" href="https://es.wikipedia.org/wiki/Quercus_faginea" target="_blank" rel="noopener" title="Quercus faginea en Wikipedia (se abre en otra pestaña)">quejigar</a> y frondosas</td><td>96</td><td>37</td><td>4000</td></tr><tr><td>Otros arbolados</td><td>44</td><td>439</td><td>19.000</td></tr>
+    </tbody><tfoot><tr><td>Total</td><td></td><td></td><td>1.126.000</td></tr></tfoot></table>
+    <p class="muted">Árboles con tronco de al menos 7,5 cm de diámetro, según 21 parcelas del Inventario Forestal Nacional
+    (IFN3, medidas en 2006) que caen dentro del área quemada. De ellos, unos 0,7 M pinos habrían muerto (no rebrotan)
+    y unas 8 mil frondosas; el resto de frondosas (0,1 M) debería rebrotar.
+    No incluye árboles jóvenes ni dispersos en el matorral. Tampoco cuenta 3 ha que volvieron
+    a arder después del inventario: allí solo había regenerado joven. Ver método en Fuentes.</p>
+    <h2>¿Cuánto ha reverdecido?</h2>
+      <table class="recov"><thead><tr><th>Imagen</th><th>NDVI quemado</th><th>NDVI sin quemar</th><th>Recuperado</th></tr></thead><tbody><tr><td>Antes del incendio<br><small class="muted">16 mar 2023</small></td><td>0,62</td><td>0,53</td>
+        <td>—</td></tr><tr><td>Tras el incendio<br><small class="muted">5 abr 2023</small></td><td>0,19</td><td>0,51</td>
+        <td>0 %<div class="track"><div class="fill" style="width:0%;background:#1a9850"></div></div></td></tr><tr><td>1 año después<br><small class="muted">9 abr 2024</small></td><td>0,26</td><td>0,48</td>
+        <td>24 %<div class="track"><div class="fill" style="width:24.13793103448276%;background:#1a9850"></div></div></td></tr><tr><td>2 años después<br><small class="muted">30 mar 2025</small></td><td>0,37</td><td>0,51</td>
+        <td>55 %<div class="track"><div class="fill" style="width:54.574132492113556%;background:#1a9850"></div></div></td></tr><tr><td>3 años después<br><small class="muted">4 abr 2026</small></td><td>0,41</td><td>0,54</td>
+        <td>62 %<div class="track"><div class="fill" style="width:62.09912536443149%;background:#1a9850"></div></div></td></tr><tr><td>3 años después<br><small class="muted">21 oct 2026</small></td><td>0,44</td><td>0,57</td>
+        <td>66 %<div class="track"><div class="fill" style="width:65.60846560846562%;background:#1a9850"></div></div></td></tr></tbody></table>
+      <p class="muted">NDVI medio (verdor) de lo que ardió con severidad moderada-alta o alta, frente al monte que no ardió, en las mismas fechas.
+      "Recuperado" es la parte de la diferencia que ya se ha cerrado desde el incendio. Que vuelva el verde no significa que haya vuelto el bosque:
+      los primeros años son sobre todo matorral, hierba y rebrotes.</p>
+    
+    <h2>¿De quién es?</h2>
+    <div class="bars"><div class="bar"><div class="lbl"><span class="sw" style="background:#41b6c4"></span><span title="Monte público · Otras entidades o titular sin indicar">Monte público · Otras entidades o titular sin indicar</span></div><div class="val">500 ha</div><div class="track"><div class="fill" style="width:12.437167172647191%;background:#41b6c4"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#fdae61"></span><span title="Enclavado privado en monte público">Enclavado privado en monte público</span></div><div class="val">10 ha</div><div class="track"><div class="fill" style="width:0.24635445179913407%;background:#fdae61"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#bdbdbd"></span><span title="Sin catalogar (mayoritariamente privado)">Sin catalogar (mayoritariamente privado)</span></div><div class="val">4019 ha</div><div class="track"><div class="fill" style="width:100%;background:#bdbdbd"></div></div></div></div>
+    <h2>¿Es posible recuperarlo?</h2>
+    <div class="bars"><div class="bar"><div class="lbl"><span class="sw" style="background:#d73027"></span><span title="Baja (<45)">Baja (<45)</span></div><div class="val">822 ha</div><div class="track"><div class="fill" style="width:32.166464583251845%;background:#d73027"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#fee08b"></span><span title="Media (45–70)">Media (45–70)</span></div><div class="val">2557 ha</div><div class="track"><div class="fill" style="width:100%;background:#fee08b"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#1a9850"></span><span title="Alta (≥70)">Alta (≥70)</span></div><div class="val">665 ha</div><div class="track"><div class="fill" style="width:26.02182500880041%;background:#1a9850"></div></div></div></div>
+    <p class="muted">Viabilidad de llegar a la vegetación potencial en ~30 años, combinando severidad, capacidad de rebrote
+    de lo que había, incendios previos, pendiente y el recubrimiento ya visible por satélite. Pulsa cualquier punto del mapa para ver su ficha.</p>
+  <!-- /prerender:summary --></section>
     <section class="tab" id="tab-capas"></section>
     <section class="tab" id="tab-plan"></section>
     <section class="tab" id="tab-como"></section>
@@ -67,11 +153,59 @@
     </div>
     <div id="swipe"><div class="handle" aria-label="Arrastra para comparar">⟷</div></div>
 
-    <div id="legend" class="floating"></div>
+    <div id="legend" class="floating"><div class="skel skel-legend" aria-hidden="true"><i class="skel-line w60"></i><i class="skel-line"></i><i class="skel-line w80"></i><i class="skel-line w70"></i></div></div>
     <div id="info" class="floating hidden"></div>
+
+    <div id="loading">
+      <div class="ld-card">
+        <p class="ld-msg" role="status">Cargando datos del incendio…</p>
+        <div class="ld-bar ind" role="progressbar" aria-label="Progreso de la carga"><span></span></div>
+        <p class="ld-detail" aria-hidden="true"></p>
+        <button type="button" class="cta-btn ld-retry" hidden>Reintentar</button>
+      </div>
+    </div>
   </main>
 
+  <script>
+    // Pantalla de carga: app.js informa del progreso (update: ficheros recibidos y bytes de la rejilla); al terminar de
+    // ejecutarse se quitan el velo y los esqueletos (.skel); si falla algo (datos o código), aviso y «Reintentar».
+    window.fenixLoading = (function () {
+      var box = document.getElementById('loading'), msg = box.querySelector('.ld-msg'), bar = box.querySelector('.ld-bar'),
+        fill = bar.firstElementChild, det = box.querySelector('.ld-detail'), btn = box.querySelector('.ld-retry');
+      var mb = function (b) { return (b / 1048576).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 }); };
+      btn.onclick = function () { location.reload(); };
+      return {
+        update: function (p) {
+          if (p.done >= p.total) {
+            msg.textContent = 'Preparando el mapa…'; det.textContent = ''; bar.classList.remove('ind'); fill.style.width = '100%'; return;
+          }
+          det.textContent = p.done + ' de ' + p.total + ' capas' + (p.size ? ' · ' + mb(p.loaded) + ' de ' + mb(p.size) + ' MB' : '');
+          if (p.size) {
+            var pct = Math.round(90 * p.loaded / p.size + 10 * p.done / p.total);
+            bar.classList.remove('ind'); fill.style.width = pct + '%'; bar.setAttribute('aria-valuenow', pct);
+          }
+        },
+        done: function () {
+          document.body.classList.remove('is-loading');
+          box.classList.add('ld-out');
+          setTimeout(function () { box.hidden = true; }, 300);
+          document.querySelectorAll('.skel').forEach(function (el) { el.remove(); });
+          document.querySelectorAll('[aria-busy]').forEach(function (el) { el.removeAttribute('aria-busy'); });
+        },
+        fail: function (e) {
+          console.error(e);
+          document.body.classList.remove('is-loading');
+          document.body.classList.add('load-failed');
+          msg.textContent = 'No se pudieron cargar los datos.';
+          det.textContent = navigator.onLine === false ? 'Sin conexión a internet.' : 'Comprueba la conexión y vuelve a intentarlo.';
+          det.removeAttribute('aria-hidden');
+          bar.hidden = true; btn.hidden = false; btn.focus();
+        },
+      };
+    })();
+  </script>
+
   <script src="../vendor/leaflet/leaflet.js"></script>
-  <script type="module">import(`../app.js?v=${Date.now()}`);</script>
+  <script type="module">import(`../app.js?v=${window.FENIX_V}`).then(fenixLoading.done, fenixLoading.fail);</script>
 </body>
 </html>

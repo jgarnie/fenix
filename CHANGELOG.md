@@ -14,15 +14,27 @@ Las cifras de cada versión pueden cambiar en la siguiente si se corrige un dato
 
 ## [Unreleased]
 
+## [0.3.0] – 2026-11-28
+
 ### Añadido
 - Capa «Tipo de suelo (roca madre)» y mapa geológico original del IGME en el comparador.
 - Enlaces a Wikipedia en español de cada tipo de vegetación y especie: leyendas de vegetación antes del incendio y de la
   vegetación que debería haber, especies de cada serie (leyenda, ficha del punto y pestaña Cómo) y tabla de árboles quemados.
-  Tabla única en `app.js` (`WIKI_ART`, `WIKI_VEG`); se abren en otra pestaña y no despliegan la fila de la leyenda.
+  Tabla única en `summary.js` (`WIKI_ART`, `WIKI_VEG`); se abren en otra pestaña y no despliegan la fila de la leyenda.
 - «Dónde recoger semilla» (Espadà): para cada zona prioritaria (también las de reincendio) y cada especie arbórea de su vegetación
   potencial, el rodal no quemado más cercano del Mapa Forestal (fuera del perímetro o isla no quemada, hasta 20 km), prefiriendo el
   mismo tipo de suelo y ±300 m de altitud. Sección en la ficha del punto, capa de rodales en «Límites», campo `semilla` en
   `api/espada.prioridades.json` y en `zonas_prioritarias` del MCP. Nuevo `scripts/build_seed.py` → `api/espada.semillas.json`.
+- Pantalla de carga en los cuatro incendios: esqueleto del resumen y de la leyenda en el HTML (visible antes de que llegue el
+  JavaScript, con brillo salvo con movimiento reducido), aviso «Cargando datos del incendio…» sobre el mapa con progreso real
+  (ficheros recibidos y MB de la rejilla) y, si falla la descarga, «No se pudieron cargar los datos» con botón «Reintentar».
+  Carga más rápida: los datos (rejilla y capas vectoriales) se piden desde el `<head>` y todos a la vez (antes, uno tras otro y
+  solo después de `app.js` → `fire.js` → `series.js`), y esos tres módulos se piden en paralelo (`modulepreload`).
+- Resumen instantáneo: la pestaña «Resumen» (cifras, «En pocas palabras», barras y tablas) viene ya escrita en el `index.html` de
+  cada incendio, así que se lee en el primer pintado y sin JavaScript; el esqueleto de carga queda solo en la leyenda del mapa.
+  Lo escribe el nuevo `scripts/prerender_summary.mjs` con la misma función que usa la web (`public/summary.js`); si los datos o el
+  código cambian sin volver a prerenderizar, `app.js` lo detecta por su huella (`data-prerender`) y lo vuelve a pintar
+  (`--check` avisa de un resumen desactualizado).
 
 ### Cambiado
 - Terminología: «rebrote observado» pasa a «recubrimiento observado» y el criterio del CEAM se describe como recubrimiento
@@ -30,6 +42,15 @@ Las cifras de cada versión pueden cambiar en la siguiente si se corrige un dato
 - Las descripciones de la web (meta/og/twitter de cada incendio, tarjeta Autor), del README, de `public/api/` y del MCP
   (instrucciones, `package.json`, `manifest.json`, OpenAPI y portada del Worker) mencionan ya el tipo de suelo (roca madre,
   geología IGME), la pendiente, el riesgo de erosión y los incendios previos (reincendio).
+- Caché del código: `app.js`, `fire.js`, `series.js`, `summary.js` y `style.css` se piden con una marca de versión estable
+  (`<versión>-<huella del contenido>`, en cada `index.html`) en lugar de `Date.now()`, así el navegador los reutiliza entre visitas y
+  una versión nueva los vuelve a pedir. La escribe el nuevo `scripts/stamp_assets.mjs`, que ejecutan `bump_version.mjs` y el
+  despliegue de GitHub Pages; en `localhost` se sigue pidiendo siempre la última versión.
+- Capas bajo demanda: al abrir un incendio ya no se descarga la rejilla entera (`grid.bin.gz`; Tiétar 13 MB), solo la máscara del
+  área quemada (Tiétar 0,1 MB) y la tabla de superficies de la API, de la que salen el plan, la tabla de series y la tarjeta del
+  municipio con las mismas cifras. Cada capa se descarga al elegirla en la leyenda (con indicador de carga en su fila) y la ficha del
+  punto descarga en paralelo las que necesita la primera vez. Nuevo `scripts/split_grid.py` (`data/grid/<capa>.bin.gz`, lo
+  ejecuta `publish_data.sh`); si esos ficheros faltan, la web usa `grid.bin.gz` como antes, que se sigue publicando para el MCP.
 
 ## [0.2.1] – 2026-11-20
 
@@ -127,7 +148,8 @@ Primera versión publicada con número (extensión de Claude Desktop `fenix.mcpb
 - **API JSON** (`public/api/`) y **servidor MCP local** (`fenix-mcp`) con `listar_incendios`, `resumen_incendio`,
   `plan_restauracion`, `consultar_punto` y `buscar_municipio`; extensión de Claude Desktop (`fenix.mcpb`).
 
-[Unreleased]: https://github.com/jgarnie/fenix/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/jgarnie/fenix/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/jgarnie/fenix/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/jgarnie/fenix/compare/v0.1.0...v0.2.1
 [0.2.0]: https://github.com/jgarnie/fenix/compare/v0.1.0...v0.2.1
 [0.1.0]: https://github.com/jgarnie/fenix/releases/tag/v0.1.0

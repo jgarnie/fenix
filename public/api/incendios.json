@@ -1,8 +1,8 @@
 {
  "proyecto": "Fénix · mapas de incendios forestales en España después del fuego",
  "web": "https://jgarnie.github.io/fenix/",
- "version": "0.2.1",
- "generado": "2026-11-27",
+ "version": "0.3.0",
+ "generado": "2026-11-28",
  "changelog": "https://github.com/jgarnie/fenix/blob/main/CHANGELOG.md",
  "incendios": [
   {

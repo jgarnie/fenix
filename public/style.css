@@ -100,6 +100,7 @@ a { color: var(--accent); }
 /* selector de incendio (lista FIRE_LIST en app.js) */
 .fire-switch { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
 .sel-btn.fire { flex: 0 1 auto; max-width: 300px; color: var(--accent); padding: 5px 13px 5px 11px; }
+.fire-switch-ph .sel-btn { visibility: hidden; } /* hueco en index.html hasta que app.js pone el selector */
 /* comparador: nombre y fecha en una fila */
 .sel-menu.cmp [role=option] { flex-direction: row; align-items: center; justify-content: space-between; gap: 18px; min-height: 34px; box-sizing: border-box; }
 .sel-menu.cmp [role=option] b { font-size: 13px; font-weight: 600; }
@@ -387,6 +388,7 @@ details ul { padding-left: 18px; margin: 6px 0; }
   #compare-bar .sel-btn.cmp svg { width: 10px; height: 10px; }
   #cmp-toggle { width: 30px; }
 }
+
 /* ficha del punto: dónde recoger semilla (rodales no quemados del Mapa Forestal) */
 #info .seed-list { margin: 6px 0 4px; padding-left: 18px; }
 #info .seed-list li { margin: 0 0 8px; line-height: 1.35; }
@@ -396,3 +398,54 @@ details ul { padding-left: 18px; margin: 6px 0; }
 #info .seed-warn { color: var(--accent); }
 #info .seed-notes summary { cursor: pointer; font-size: 12.5px; color: var(--muted); }
 #info .seed-notes ul { padding-left: 18px; margin: 6px 0; font-size: 12.5px; }
+
+/* --- carga: esqueletos en el panel y la leyenda (marcado en index.html, app.js los sustituye) y velo sobre el mapa
+   (#loading, controlado por window.fenixLoading en index.html). Sin brillo ni animación con movimiento reducido. */
+.skel i { display: block; background: var(--chip); border-radius: 6px; }
+.skel-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+.skel-kpis i { height: 64px; border-radius: 8px; }
+.skel-block { height: 92px; margin: 10px 0; border-radius: 8px; }
+.skel-h { height: 14px; width: 45%; margin: 24px 0 10px; }
+.skel-bar { height: 12px; margin: 8px 0; }
+.skel-line { height: 10px; margin: 7px 0; }
+.skel-legend { width: 170px; }
+.skel .w30 { width: 30%; } .skel .w40 { width: 40%; } .skel .w50 { width: 50%; } .skel .w60 { width: 60%; }
+.skel .w70 { width: 70%; } .skel .w80 { width: 80%; } .skel .w90 { width: 90%; }
+body.is-loading .skel i {
+  background: linear-gradient(90deg, var(--chip) 0 35%, var(--line) 50%, var(--chip) 65% 100%) var(--chip);
+  background-size: 300% 100%; animation: skel-shine 1.4s linear infinite;
+}
+@keyframes skel-shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
+/* mientras carga: pestañas visibles pero inactivas; sin comparador (aún no tiene opciones) */
+body:is(.is-loading, .load-failed) .tabs { opacity: .55; pointer-events: none; }
+body:is(.is-loading, .load-failed) #compare-bar, body:is(.is-loading, .load-failed) #swipe { visibility: hidden; }
+#loading { position: absolute; inset: 0; z-index: 1050; display: grid; place-items: center; padding: 16px;
+  background: rgba(246, 244, 239, .45); background: color-mix(in srgb, var(--bg) 45%, transparent); transition: opacity .25s ease; }
+#loading.ld-out { opacity: 0; pointer-events: none; }
+#loading[hidden] { display: none; }
+.ld-card { width: min(300px, 100%); padding: 14px 18px; text-align: center; background: var(--panel); color: var(--ink);
+  border-radius: var(--radius); box-shadow: var(--shadow); }
+.ld-msg { margin: 0 0 10px; font-weight: 600; }
+.ld-bar { height: 4px; border-radius: 2px; background: var(--chip); overflow: hidden; }
+.ld-bar[hidden] { display: none; }
+.ld-bar span { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--accent); transition: width .2s ease; }
+.ld-bar.ind span { width: 35%; animation: ld-ind 1.2s ease-in-out infinite; }
+@keyframes ld-ind { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+.ld-detail { margin: 8px 0 0; min-height: 1.45em; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ld-retry { margin-top: 10px; border: 0; font: inherit; font-weight: 600; cursor: pointer; }
+.ld-retry[hidden] { display: none; }
+@media (max-width: 860px) { #loading { bottom: var(--sheet); } } /* centrado en la parte del mapa que deja ver el panel */
+@media (prefers-reduced-motion: reduce) {
+  body.is-loading .skel i { animation: none; background: var(--chip); }
+  .ld-bar.ind span { animation: none; width: 100%; opacity: .45; }
+  .ld-bar span, #loading { transition: none; }
+}
+.seed-key { display: block; margin: -2px 0 2px 24px; line-height: 1.6; }
+/* capa de la rejilla descargándose (se piden al elegirlas, ver needLayers en app.js): rueda junto al nombre en la lista de
+   capas y aviso en la leyenda y en la ficha del punto */
+.layer-opt.loading b::after { content: ''; display: inline-block; width: 9px; height: 9px; margin-left: 7px; vertical-align: -1px;
+  border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: layer-spin .8s linear infinite; }
+@keyframes layer-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .layer-opt.loading b::after { animation: none; border-color: var(--accent); opacity: .6; } }
+.lg-loading, .info-loading { margin: 6px 0 0; font-size: 12.5px; }
+.lg-retry { margin-top: 6px; }

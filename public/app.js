@@ -1,13 +1,10 @@
 // Visor y planificador de restauración tras un incendio (común a todos los incendios)
-// Los textos propios de cada incendio están en su fire.js (junto a su index.html). Todos los cálculos por píxel se hacen sobre data/grid.bin.gz (rejilla de 25 m generada
-// por scripts/build_data.py). Ver la pestaña "Fuentes" para el método.
+// Los textos propios de cada incendio están en su fire.js (junto a su index.html). Todos los cálculos por píxel se hacen sobre la rejilla de 25 m de
+// scripts/build_data.py (data/grid.bin.gz, o capa a capa en data/grid/, ver needLayers). Ver la pestaña "Fuentes" para el método.
 
 const $ = (s, el = document) => el.querySelector(s);
-const fmt = (n, d = 0) => Number(n).toLocaleString('es-ES', { maximumFractionDigits: d, minimumFractionDigits: d });
-const ha = (n) => `${fmt(n)} ha`;
 const eur = (n) => n >= 1e6 ? `${fmt(n / 1e6, 2)} M€` : `${fmt(n / 1e3, 0)} k€`;
 const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 // ------------------------------------------------------------------ recuento anónimo de visitas
 // Cloudflare Web Analytics: sin cookies, sin huella del navegador ni seguimiento entre webs. Pegar aquí el token del
@@ -174,27 +171,155 @@ function enhanceSelect(sel, { cls = '', label = null, alignTo = () => null } = {
   return { sync, btn, menu, close, place };
 }
 
+// ------------------------------------------------------------------ carga de datos con progreso
+// El index.html de cada incendio empieza a descargar los datos antes de que llegue este fichero (window.FENIX_PRE,
+// por URL absoluta) y muestra la pantalla de carga (window.fenixLoading). loadData() reutiliza esas descargas (si la URL
+// no coincide o la descarga anticipada falló, descarga de nuevo), falla si alguna respuesta obligatoria no es 2xx
+// (index.html muestra entonces «Reintentar»; las opcionales —{ f, optional: true }— devuelven null) e informa de cuántos
+// ficheros han llegado y de los bytes de los ficheros binarios (capas de la rejilla).
+// V: marca de versión del código (index.html, escrita por scripts/stamp_assets.mjs); la misma para app.js, fire.js,
+// series.js y style.css, así el navegador los guarda en caché y una versión nueva los vuelve a pedir.
+const V = window.FENIX_V || Date.now();
+async function loadBytes(r, onBytes) {
+  // Content-Length solo vale como total si el servidor no comprime al vuelo (GitHub Pages sirve el .gz tal cual)
+  const size = r.headers.get('content-encoding') ? 0 : +r.headers.get('content-length') || 0;
+  if (!r.body || !size) return new Uint8Array(await r.arrayBuffer());
+  const reader = r.body.getReader();
+  const parts = [];
+  let n = 0;
+  for (let c = await reader.read(); !c.done; c = await reader.read()) {
+    parts.push(c.value); n += c.value.length; onBytes(Math.min(n, size), size);
+  }
+  const out = new Uint8Array(n);
+  parts.reduce((o, p) => (out.set(p, o), o + p.length), 0);
+  return out;
+}
+function loadData(base, files) {
+  const ui = window.fenixLoading;
+  const prog = { done: 0, total: files.length, loaded: 0, size: 0 };
+  const got = {}, tot = {}; // bytes recibidos y totales de cada fichero binario
+  ui?.update(prog);
+  return Promise.all(files.map(async (x, j) => {
+    const { f, optional } = typeof x === 'string' ? { f: x } : x;
+    const url = new URL(f, new URL(base, location.href)).href; // f puede ser una URL absoluta (api/…)
+    const pre = window.FENIX_PRE?.[url];
+    if (pre) delete window.FENIX_PRE[url];
+    let out = null;
+    try {
+      const r = await (pre ? pre.catch(() => fetch(url)) : fetch(url));
+      if (!r.ok) throw new Error(`No se pudo cargar ${f} (HTTP ${r.status})`);
+      out = /\.(geo)?json$/.test(f) ? await r.json() : await loadBytes(r, (n, size) => {
+        got[j] = n; tot[j] = size;
+        prog.loaded = Object.values(got).reduce((a, b) => a + b, 0); prog.size = Object.values(tot).reduce((a, b) => a + b, 0);
+        ui?.update(prog);
+      });
+    } catch (e) { if (!optional) throw e; }
+    prog.done++;
+    ui?.update(prog);
+    return out;
+  }));
+}
+// .gz: si el servidor ya lo descomprime (Content-Encoding), llega sin la cabecera gzip 1f 8b
+const gunzip = async (b) => (b[0] === 0x1f && b[1] === 0x8b
+  ? new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()) : b);
+
 // ------------------------------------------------------------------ datos
-const { ACT_INFO, EMERG, FIRE: F } = await import(new URL(`fire.js?v=${Date.now()}`, location.href));
-const { POT_INFO } = await import(new URL(`series.js?v=${Date.now()}`, import.meta.url));
+const [{ ACT_INFO, EMERG, FIRE: F }, { POT_INFO }, SUM] = await Promise.all([
+  import(new URL(`fire.js?v=${V}`, location.href)),
+  import(new URL(`series.js?v=${V}`, import.meta.url)),
+  import(new URL(`summary.js?v=${V}`, import.meta.url)),
+]);
+// formato, paletas, Wikipedia y barras: comunes con el resumen prerenderizado (summary.js)
+const { fmt, ha, esc, day, palette, CEAM_TAG, WIKI_ART, wikiParts, wikiLink, wikiLabel, wikiIcon, wikiNames, wikiSpecies, bars, byLabel } = SUM;
 // publicada, los datos se sirven desde el repo fenix-data (sin historial); en local, desde la carpeta data/ de cada incendio
 const DATA = location.hostname.endsWith('github.io') ? `${location.origin}/fenix-data/${F.dataDir}/data/` : 'data/';
-const meta = await (await fetch(`${DATA}meta.json`)).json();
-// grid.bin.gz: si el servidor ya lo descomprime (Content-Encoding), llega sin la cabecera gzip 1f 8b
-let buf = new Uint8Array(await (await fetch(`${DATA}grid.bin.gz`)).arrayBuffer());
-if (buf[0] === 0x1f && buf[1] === 0x8b) buf = new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+// slug de la API (public/api/<slug>.*.json): la carpeta de datos, salvo Espadà
+const API_SLUG = { vallduixo: 'espada' }[F.dataDir] || F.dataDir;
+// Rejilla por capas (scripts/split_grid.py → data/grid/<capa>.bin.gz): al abrir solo se descarga la máscara del área
+// quemada (inside); el resto de capas, cuando hacen falta (needLayers). Las cifras del resumen, el plan, la tabla de series
+// y la tarjeta del municipio salen de la tabla de superficies (api/<slug>.superficies.json, scripts/build_cube.py), que da los
+// mismos recuentos de píxeles. Si faltan las capas sueltas o no corresponden a meta.json, se usa grid.bin.gz entero (como
+// antes); si falta la tabla o no cuadra con la máscara, se calcula de la rejilla.
+// Todo en paralelo; la misma lista está en index.html (descarga anticipada).
+const opt = (f) => ({ f, optional: true });
+const CUBE_URL = new URL(`api/${API_SLUG}.superficies.json`, import.meta.url).href;
+const [meta, gridIdx, insideGz, montes, perimetro, parque, incendios, municipios, ceamZonas, cube] = await loadData(DATA, [
+  'meta.json', opt('grid/index.json'), opt('grid/inside.bin.gz'),
+  ...['montes', 'perimetro', 'parque_natural', 'incendios_previos', 'municipios', 'ceam_zonas'].map((f) => `${f}.geojson`),
+  opt(CUBE_URL)]);
 const { width: W, height: H, stats: S } = meta;
 const N = W * H;
-const G = Object.fromEntries(meta.layers.map((k, i) => [k, buf.subarray(i * N, (i + 1) * N)]));
-const [montes, perimetro, parque, incendios, municipios, ceamZonas] = await Promise.all(
-  ['montes', 'perimetro', 'parque_natural', 'incendios_previos', 'municipios', 'ceam_zonas'].map((f) => fetch(`${DATA}${f}.geojson`).then((r) => r.json())),
-);
 const PIX_HA = meta.pixel_ha;
+const G = {}; // capas de la rejilla ya descargadas (Uint8Array de N bytes cada una)
+let SPLIT = !!(gridIdx && insideGz && gridIdx.version === meta.version && gridIdx.generated === meta.generated
+  && gridIdx.width === W && gridIdx.height === H && String(gridIdx.layers) === String(meta.layers));
+if (SPLIT) {
+  G.inside = await gunzip(insideGz);
+  if (G.inside.length !== N) { SPLIT = false; delete G.inside; }
+}
+let gridFull = null;
+// respaldo: grid.bin.gz entero (todas las capas de una vez)
+function loadFullGrid(progress = false) {
+  gridFull ||= (progress ? loadData(DATA, ['grid.bin.gz']) : fetch(`${DATA}grid.bin.gz`).then(async (r) => {
+    if (!r.ok) throw new Error(`No se pudo cargar grid.bin.gz (HTTP ${r.status})`);
+    return [new Uint8Array(await r.arrayBuffer())];
+  })).then(async ([b]) => {
+    const buf = await gunzip(b);
+    meta.layers.forEach((k, i) => { G[k] ||= buf.subarray(i * N, (i + 1) * N); });
+  }).catch((e) => { gridFull = null; throw e; });
+  return gridFull;
+}
+if (!SPLIT) await loadFullGrid(true);
+const gridPending = {};
+async function fetchLayer(k) {
+  const r = await fetch(`${DATA}grid/${k}.bin.gz`);
+  if (!r.ok) throw new Error(`No se pudo cargar la capa ${k} (HTTP ${r.status})`);
+  const b = await gunzip(new Uint8Array(await r.arrayBuffer()));
+  if (b.length !== N) throw new Error(`Capa ${k}: tamaño inesperado`);
+  G[k] ||= b;
+}
+// capas que faltan → promesa (todas en paralelo; si alguna falla, grid.bin.gz entero); null si ya están todas
+// onProgress(n, total): capas recibidas
+function needLayers(keys, onProgress) {
+  const miss = [...new Set(keys)].filter((k) => !G[k]);
+  if (!miss.length) return null;
+  if (!SPLIT) return loadFullGrid();
+  let n = 0;
+  onProgress?.(0, miss.length);
+  return Promise.all(miss.map((k) => (gridPending[k] ||= fetchLayer(k).finally(() => delete gridPending[k]))
+    .then(() => onProgress?.(++n, miss.length))))
+    .catch((e) => { console.info(`Fénix: ${e.message}; se usa grid.bin.gz`); return loadFullGrid(); });
+}
+// Tabla de superficies: píxeles del área quemada por combinación de capas (columnas de códigos + nº de píxeles de cada
+// fila). Del cubo de la API si su total coincide con la máscara; si no, una fila por píxel de la rejilla (n = null → 1).
+const TABLE = { mun: 'municipio', sev: 'severidad', owner: 'propiedad', veg: 'vegetacion_antes', pot: 'serie_potencial', act: 'actuacion', eros: 'erosion' };
+function tableFromCube(c) {
+  if (!c?.filas || !Array.isArray(c.pixeles) || c.pixel_ha !== PIX_HA) return null;
+  const cols = {};
+  for (const [k, d] of Object.entries(TABLE)) { if (c.filas[d]?.length !== c.pixeles.length) return null; cols[k] = c.filas[d]; }
+  let tot = 0, ins = 0;
+  for (const n of c.pixeles) tot += n;
+  for (let i = 0; i < N; i++) if (G.inside[i]) ins++;
+  return tot === ins ? { cols, n: c.pixeles, len: c.pixeles.length } : null;
+}
+function tableFromGrid() {
+  let len = 0;
+  for (let i = 0; i < N; i++) if (G.inside[i]) len++;
+  const cols = Object.fromEntries(Object.keys(TABLE).map((k) => [k, new Uint8Array(len)]));
+  const src = Object.keys(TABLE).map((k) => [cols[k], G[k]]);
+  for (let i = 0, j = 0; i < N; i++) if (G.inside[i]) { for (const [c, g] of src) c[j] = g[i]; j++; }
+  return { cols, n: null, len };
+}
+let TB = tableFromCube(cube);
+if (!TB) {
+  console.info(`Fénix: ${cube ? 'la tabla de superficies no corresponde a la rejilla' : 'sin tabla de superficies'}; se calcula de la rejilla`);
+  await needLayers(Object.keys(TABLE));
+  TB = tableFromGrid();
+}
 const leg = meta.legends;
 const PUBLIC = (o) => o >= 1 && o <= 3;
 const FOREST = (v) => v !== 0 && v !== 10 && v !== 11 && v !== 12;
-// fechas de las escenas Sentinel-2
-const day = (d, year = true) => new Date(`${d}T12:00:00Z`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', ...(year && { year: 'numeric' }), timeZone: 'UTC' }).replace('sept', 'sep');
+// fechas de las escenas Sentinel-2 (day: summary.js)
 const month = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('es-ES', { month: 'short', timeZone: 'UTC' }).replace('sept', 'sep');
 const span = (a, b) => (a.slice(0, 4) === b.slice(0, 4) ? `${day(a, false)} → ${day(b, false)}` : `${day(a)} → ${day(b)}`);
 const SC = S.scenes;
@@ -205,145 +330,43 @@ const FIRES_TO = Math.max(...incendios.features.map((f) => f.properties.anyo));
 const FIRES_RANGE = `${F.firesFrom}–${FIRES_TO}`;
 const HAS_PN = S.pn_ha > 0;
 const PARK_SHORT = F.parkShort || 'Parque Natural';     // etiqueta corta del espacio protegido
-const PARK_IN = F.parkIn || `del Parque Natural de la ${F.park}`; // "dentro …" en el resumen
 const ADMIN = F.admin || 'la Generalitat';             // administración forestal que actúa
 
 // ------------------------------------------------------------------ paletas y textos
-const C = {
-  sev: { 1: '#4d9221', 2: '#fee08b', 3: '#fdae61', 4: '#f46d43', 5: '#a50026' },
-  sevLbl: { 1: 'No quemado', 2: 'Baja', 3: 'Moderada-baja', 4: 'Moderada-alta', 5: 'Alta' },
-  owner: { 0: '#bdbdbd', 1: '#2b83ba', 2: '#7b3294', 3: '#41b6c4', 4: '#fdae61' },
-  veg: { 1: '#d95f02', 2: '#1b9e77', 3: '#66a61e', 4: '#a6d854', 5: '#00582a', 6: '#e6ab02', 7: '#1f78b4',
-    8: '#b39ddb', 9: '#e1d5ee', 10: '#f5eeb0', 11: '#8c8c8c', 12: '#a6cee3', 13: '#8dd3c7',
-    14: '#3f6e3a', 15: '#9c8c4a', 16: '#5aae61', 17: '#8c6d31', 18: '#2d9f8f' },
-  pot: Object.fromEntries(Object.entries(POT_INFO).map(([k, v]) => [k, v.color])),
-  // sustrato (capa sub): rodeno/granito rojizo, caliza gris azulado, arcillas y yesos malva, fondos de valle verde agua,
-  // cuaternario de ladera beis, detrítico terciario ocre
-  sub: { 1: '#c0533a', 2: '#a9bccf', 3: '#a67fc0', 4: '#6cc3b0', 5: '#e6d3a3', 6: '#cf9a2e' },
-  eros: { 1: '#ffffcc', 2: '#fed976', 3: '#fd8d3c', 4: '#bd0026' },
-  act: { 1: '#1a9850', 2: '#fee08b', 3: '#d73027', 4: '#bf812d', 5: '#d9d9d9' },
-  feas: { 1: '#d73027', 2: '#fee08b', 3: '#1a9850' },
-  recur: { 1: '#fcbba1', 2: '#fb6a4a', 3: '#a50f15' },
-  ceam: { 1: '#d73027', 2: '#fee08b', 3: '#1a9850' },
-};
-
-// ------------------------------------------------------------------ enlaces a Wikipedia (tabla única para todos los incendios)
-// Artículo de es.wikipedia.org de cada especie (clave = nombre científico, se muestra en cursiva) o de un tema general (clave en
-// minúscula). Comprobados en nov. 2026: existen y no son páginas de desambiguación. Se usa la URL del nombre científico aunque
-// redirija bien (Quercus rotundifolia → Quercus ilex, Rubia longifolia → Rubia peregrina, Olea europaea var. sylvestris →
-// Olea oleaster, Juniperus hemisphaerica → J. communis subsp. hemisphaerica). Excepción: «Juniperus alpina» redirige a la sabina
-// rastrera (J. sabina), que no es; el enebro rastrero es J. communis subsp. alpina, sin artículo propio → Juniperus communis.
-// Sin artículo en es.wikipedia, se quedan sin enlace: Teline patens, Rhamnus infectoria, Satureja gracilis, Artemisia assoana,
-// Festuca asperifolia, Juniperus lagunae, Cytisus bourgaei, Lavandula sampaioana, Milium vernale, Festuca iberica,
-// Avenella iberica, Viola willkommii y Carex distachya (su URL redirige a otra especie, Carex atrata).
-const WIKI = 'https://es.wikipedia.org/wiki/';
-const WIKI_ART = {
-  'Quercus suber': 'Quercus_suber', 'Quercus rotundifolia': 'Quercus_rotundifolia', 'Quercus faginea': 'Quercus_faginea',
-  'Quercus pyrenaica': 'Quercus_pyrenaica', 'Quercus coccifera': 'Quercus_coccifera',
-  'Pinus pinaster': 'Pinus_pinaster', 'Pinus halepensis': 'Pinus_halepensis', 'Pinus nigra': 'Pinus_nigra',
-  'Pinus sylvestris': 'Pinus_sylvestris', 'Pinus pinea': 'Pinus_pinea',
-  'Ceratonia siliqua': 'Ceratonia_siliqua', 'Olea europaea var. sylvestris': 'Olea_europaea_var._sylvestris',
-  Juniperus: 'Juniperus', 'Juniperus thurifera': 'Juniperus_thurifera', 'Juniperus hemisphaerica': 'Juniperus_hemisphaerica',
-  'Juniperus oxycedrus': 'Juniperus_oxycedrus', 'J. oxycedrus': 'Juniperus_oxycedrus', 'Juniperus alpina': 'Juniperus_communis',
-  'Asplenium onopteris': 'Asplenium_onopteris', 'Calicotome spinosa': 'Calicotome_spinosa', 'Rubia longifolia': 'Rubia_longifolia',
-  'Pistacia lentiscus': 'Pistacia_lentiscus', 'Erica multiflora': 'Erica_multiflora', 'Hedera helix': 'Hedera_helix',
-  'Genista hispanica': 'Genista_hispanica', 'Rhamnus lycioides': 'Rhamnus_lycioides', 'Lavandula pedunculata': 'Lavandula_pedunculata',
-  'Retama sphaerocarpa': 'Retama_sphaerocarpa', 'Pyrus bourgaeana': 'Pyrus_bourgaeana', 'Luzula forsteri': 'Luzula_forsteri',
-  'Cistus laurifolius': 'Cistus_laurifolius', 'Cytisus oromediterraneus': 'Cytisus_oromediterraneus',
-  'Echinospartum barnadesii': 'Echinospartum_barnadesii', 'Arbutus unedo': 'Arbutus_unedo', 'Viburnum tinus': 'Viburnum_tinus',
-  'Bupleurum falcatum': 'Bupleurum_falcatum', 'Acer opalus subsp. granatense': 'Acer_opalus_subsp._granatense',
-  'Amelanchier ovalis': 'Amelanchier_ovalis',
-  'bosque mixto': 'Bosque_mixto', 'bosque de ribera': 'Bosque_en_galería', matorral: 'Matorral',
-};
-// clases de vegetación (etiquetas de meta.legends.veg y POT_INFO.corto) → especie principal (se enlaza la etiqueta entera) o
-// [[parte de la etiqueta que se enlaza, especie], …] cuando la clase nombra varias. Sin entrada (pastizal-matorral, otros
-// arbolados, usos no forestales): sin enlace.
-const WIKI_VEG = {
-  Alcornocal: 'Quercus suber',
-  'Pinar de rodeno (P. pinaster)': 'Pinus pinaster',
-  'Pinar de pino resinero (P. pinaster)': 'Pinus pinaster',
-  'Pinar de pino carrasco': 'Pinus halepensis',
-  'Bosque mixto pino + frondosas': 'bosque mixto',
-  'Encinar, quejigar y frondosas': [['Encinar', 'Quercus rotundifolia'], ['quejigar', 'Quercus faginea']],
-  'Encinar y otras frondosas': [['Encinar', 'Quercus rotundifolia']],
-  'Algarrobal / acebuchal': [['Algarrobal', 'Ceratonia siliqua'], ['acebuchal', 'Olea europaea var. sylvestris']],
-  'Bosque de ribera': 'bosque de ribera',
-  Matorral: 'matorral',
-  'Pinar de montaña (P. nigra, P. sylvestris)': [['P. nigra', 'Pinus nigra'], ['P. sylvestris', 'Pinus sylvestris']],
-  'Sabinar / enebral': 'Juniperus',
-  Enebral: 'Juniperus oxycedrus',
-  'Pinar de pino piñonero (P. pinea)': 'Pinus pinea',
-  'Melojar (Quercus pyrenaica)': 'Quercus pyrenaica',
-  'Mezcla de pinos (resinero y piñonero)': [['resinero', 'Pinus pinaster'], ['piñonero', 'Pinus pinea']],
-  'Carrascal termomediterráneo': 'Quercus rotundifolia',
-  'Carrascal mesomediterráneo': 'Quercus rotundifolia',
-  'Carrascal supramediterráneo con sabina albar': [['Carrascal supramediterráneo', 'Quercus rotundifolia'], ['sabina albar', 'Juniperus thurifera']],
-  'Sabinar albar': 'Juniperus thurifera',
-  'Vegetación de ribera': 'bosque de ribera',
-  'Coscojar semiárido': 'Quercus coccifera',
-  'Encinar silicícola guadarrámico': 'Quercus rotundifolia',
-  'Encinar silicícola luso-extremadurense': 'Quercus rotundifolia',
-  Melojar: 'Quercus pyrenaica',
-  'Melojar mesomediterráneo': 'Quercus pyrenaica',
-  'Piornal de alta montaña': 'Cytisus oromediterraneus',
-  'Enebral rastrero y piornal': [['Enebral rastrero', 'Juniperus alpina'], ['piornal', 'Cytisus oromediterraneus']],
-  Quejigar: 'Quercus faginea',
-};
-const wikiParts = (lbl) => { const w = WIKI_VEG[lbl]; return !w ? [] : typeof w === 'string' ? [[lbl, w]] : w; };
-const wikiName = (key) => (key[0] === key[0].toUpperCase() ? `<i>${key}</i>` : key[0].toUpperCase() + key.slice(1));
-const wikiTitle = (key) => `${key[0].toUpperCase() + key.slice(1)} en Wikipedia (se abre en otra pestaña)`;
-// enlace a Wikipedia; texto vacío = solo el icono ↗ (con área táctil de 24 px)
-function wikiLink(key, text) {
-  return `<a class="wk${text ? '' : ' wk-ico'}" href="${WIKI}${encodeURI(WIKI_ART[key])}" target="_blank" rel="noopener" `
-    + `${text ? `title="${wikiTitle(key)}"` : `aria-label="${wikiTitle(key)}" title="${wikiTitle(key)}"`}>${text || '↗'}</a>`;
-}
-// etiqueta de una clase con sus partes enlazadas («Algarrobal / acebuchal» → dos enlaces)
-function wikiLabel(lbl) {
-  const parts = wikiParts(lbl).map(([sub, key]) => [lbl.indexOf(sub), sub, key]).filter(([i]) => i >= 0).sort((a, b) => a[0] - b[0]);
-  let out = '', pos = 0;
-  for (const [i, sub, key] of parts) { if (i < pos) continue; out += lbl.slice(pos, i) + wikiLink(key, sub); pos = i + sub.length; }
-  return out + lbl.slice(pos);
-}
-// icono ↗ a la especie principal (para filas en las que el nombre ya es un botón); hueco del mismo ancho si no hay
-const wikiIcon = (lbl) => { const p = wikiParts(lbl)[0]; return p ? wikiLink(p[1]) : '<span class="wk-ico" aria-hidden="true"></span>'; };
-// lista de las especies de una clase con su nombre científico («Quercus suber↗ · Quercus faginea↗»)
-const wikiNames = (lbl) => wikiParts(lbl).map(([, key]) => wikiLink(key, wikiName(key))).join(' · ');
-// especies de las series (POT_INFO.especies): cada nombre científico con artículo, enlazado
-const WIKI_SP_RE = new RegExp(`\\b(${Object.keys(WIKI_ART).filter((k) => k.includes(' ') && k[0] === k[0].toUpperCase())
-  .sort((a, b) => b.length - a.length).map((k) => k.replace(/[.]/g, '\\.')).join('|')})(?![\\w-])`, 'g');
-const wikiSpecies = (s) => s.replace(WIKI_SP_RE, (m) => wikiLink(m, m));
+// paletas, enlaces a Wikipedia, barras y el HTML del resumen: summary.js (compartido con scripts/prerender_summary.mjs)
+const C = palette(POT_INFO);
 
 // ------------------------------------------------------------------ temas (capas raster)
 const val = (k, i) => G[k][i];
 const ndviDiff = (i) => (G.ndvi_n[i] - G.ndvi_a[i]) / 100;
 const THEMES = {
-  sev: { name: 'Severidad del fuego', desc: `dNBR Sentinel-2 (${span(SC.antes, SC.despues)})`, inside: true,
+  sev: { name: 'Severidad del fuego', desc: `dNBR Sentinel-2 (${span(SC.antes, SC.despues)})`, inside: true, layers: ['sev'],
     color: (i) => C.sev[val('sev', i)], legend: () => cats(C.sev, C.sevLbl) },
-  owner: { name: '¿Es monte público?', desc: F.ownerDesc || 'Catálogo de montes de utilidad pública (GVA)', inside: false,
+  owner: { name: '¿Es monte público?', desc: F.ownerDesc || 'Catálogo de montes de utilidad pública (GVA)', inside: false, layers: ['owner'],
     color: (i) => (val('owner', i) ? C.owner[val('owner', i)] : null), legend: () => cats(C.owner, leg.owner, [1, 2, 3, 4]) },
-  veg: { name: 'Vegetación antes del incendio', desc: 'Mapa Forestal de España 1:50.000', inside: false,
+  veg: { name: 'Vegetación antes del incendio', desc: 'Mapa Forestal de España 1:50.000', inside: false, layers: ['veg'],
     color: (i) => C.veg[val('veg', i)], legend: () => cats(C.veg, Object.fromEntries(Object.entries(leg.veg).map(([k, v]) => [k, wikiLabel(v)])), used('veg')) },
-  pot: { name: 'Vegetación que debería haber', desc: 'Mapa de Series de Vegetación de España (MITECO)', inside: false,
+  pot: { name: 'Vegetación que debería haber', desc: 'Mapa de Series de Vegetación de España (MITECO)', inside: false, layers: ['pot'],
     color: (i) => C.pot[val('pot', i)], legend: () => potLegend() },
-  sub: { name: 'Tipo de suelo (roca madre)', desc: 'Mapa geológico GEODE 1:50.000 (IGME), simplificado', inside: false,
+  sub: { name: 'Tipo de suelo (roca madre)', desc: 'Mapa geológico GEODE 1:50.000 (IGME), simplificado', inside: false, layers: ['sub'],
     color: (i) => C.sub[val('sub', i)], legend: () => subLegend() },
-  eros: { name: 'Riesgo de erosión', desc: 'Severidad × pendiente', inside: true,
+  eros: { name: 'Riesgo de erosión', desc: 'Severidad × pendiente', inside: true, layers: ['eros'],
     color: (i) => C.eros[val('eros', i)], legend: () => cats(C.eros, leg.eros) },
-  act: { name: 'Actuación recomendada', desc: 'Modelo de decisión (pestaña Cómo)', inside: true,
+  act: { name: 'Actuación recomendada', desc: 'Modelo de decisión (pestaña Cómo)', inside: true, layers: ['act'],
     color: (i) => C.act[val('act', i)], legend: () => cats(C.act, Object.fromEntries(Object.entries(ACT_INFO).map(([k, v]) => [k, v.corto]))) },
-  feas: { name: 'Viabilidad de recuperar la vegetación potencial', desc: 'Índice 0–100 (≈30 años)', inside: true,
+  feas: { name: 'Viabilidad de recuperar la vegetación potencial', desc: 'Índice 0–100 (≈30 años)', inside: true, layers: ['feas'],
     color: (i) => (G.feas[i] ? ramp(G.feas[i] / 100, ['#d73027', '#fc8d59', '#fee08b', '#91cf60', '#1a9850']) : null),
     legend: () => rampLegend(['#d73027', '#fc8d59', '#fee08b', '#91cf60', '#1a9850'], 'Baja', 'Alta') },
-  regrow: { name: 'Recubrimiento observado', desc: `Cambio de NDVI ${span(SC.despues, SC.ahora)}`, inside: true,
+  regrow: { name: 'Recubrimiento observado', desc: `Cambio de NDVI ${span(SC.despues, SC.ahora)}`, inside: true, layers: ['ndvi_n', 'ndvi_a'],
     color: (i) => ramp((ndviDiff(i) + 0.15) / 0.3, ['#8c510a', '#d8b365', '#f6e8c3', '#c7eae5', '#5ab4ac', '#01665e']),
     legend: () => rampLegend(['#8c510a', '#d8b365', '#f6e8c3', '#c7eae5', '#5ab4ac', '#01665e'], 'Pierde verde', 'Gana verde') },
-  recur: { name: `Incendios anteriores (${FIRES_RANGE})`, desc: 'Nº de veces que ya ardió', inside: false,
+  recur: { name: `Incendios anteriores (${FIRES_RANGE})`, desc: 'Nº de veces que ya ardió', inside: false, layers: ['recur'],
     color: (i) => (val('recur', i) ? C.recur[Math.min(3, val('recur', i))] : null),
     legend: () => cats(C.recur, { 1: '1 incendio previo', 2: '2 incendios', 3: '3 o más' }) },
-  dry: { name: 'Sequedad antes del incendio', desc: 'Pérdida de humedad (NDMI) de abril a julio, como el análisis del CEAM', inside: false,
+  dry: { name: 'Sequedad antes del incendio', desc: 'Pérdida de humedad (NDMI) de abril a julio, como el análisis del CEAM', inside: false, layers: ['dndmi'],
     color: (i) => (G.dndmi[i] ? ramp(((G.dndmi[i] - 100) / 100 + 0.2) / 0.25, DRY) : null),
     legend: () => rampLegend(DRY, 'Se secó mucho', 'Sin cambio') },
-  ceam: { name: 'Criterio CEAM: ¿reforzar la regeneración?', desc: `Cobertura vegetal estimada el ${CEAM_DATE}; el CEAM lo evalúa a 1–2 años del incendio`, inside: true,
+  ceam: { name: 'Criterio CEAM: ¿reforzar la regeneración?', desc: `Cobertura vegetal estimada el ${CEAM_DATE}; el CEAM lo evalúa a 1–2 años del incendio`, inside: true, layers: ['ceam'],
     color: (i) => C.ceam[G.ceam[i]],
     legend: () => `${cats(C.ceam, leg.ceam, [1, 2, 3])}<small class="muted">${CEAM_YEARS >= 1 ? `Medido ${CEAM_DATE}, ${CEAM_YEARS} años después del incendio, dentro del plazo en que lo evalúa el CEAM (1–2 años).` : `Medido ${CEAM_DATE}: aún es pronto. El CEAM evalúa entre 1 y 2 años después del incendio.`}</small>` },
 };
@@ -355,9 +378,9 @@ if (F.hideCeam) {
 const DRY = ['#8c510a', '#d8b365', '#f6e8c3', '#c7eae5', '#35978f'];
 const NO_THEME = { name: 'Ninguna (solo imagen)', desc: 'Para comparar libremente las imágenes' };
 
+// clases presentes dentro del área quemada (capas de la tabla de superficies: veg, pot…)
 function used(k) {
-  const s = new Set();
-  for (let i = 0; i < N; i++) if (G.inside[i]) s.add(G[k][i]);
+  const s = new Set(TB.cols[k]);
   return [...s].filter(Boolean).sort((a, b) => a - b);
 }
 function ramp(t, stops) {
@@ -620,12 +643,40 @@ const theme = { key: 'none', opacity: 0.75, scope: 'all', insideOnly: true };
 // filtro por municipio: índice (1-based) en meta.municipios, como la capa G.mun; 0 = todos
 const munF = { idx: 0, name: null, layers: [] };
 let themeLayer = null;
+let themeSeq = 0; // la última capa pedida gana (si se cambia de capa mientras se descarga otra)
+// capas de la rejilla que necesita el tema con los filtros actuales
+const themeNeeds = (t) => [...t.layers, ...(t.inside || theme.insideOnly ? ['inside'] : []),
+  ...(theme.scope === 'public' ? ['owner'] : []), ...(theme.scope === 'pn' ? ['pn'] : []), ...(munF.idx ? ['mun'] : [])];
+// indicador de carga en la fila de la capa (lista de capas de la pestaña Mapa)
+function layerBusy(key) {
+  document.querySelectorAll('.layer-opt').forEach((x) => {
+    const on = x.dataset.k === key;
+    x.classList.toggle('loading', on);
+    if (on) x.setAttribute('aria-busy', 'true'); else x.removeAttribute('aria-busy');
+  });
+}
 function renderTheme() {
+  const seq = ++themeSeq;
   // los parajes del CEAM y sus etiquetas solo se ven con la capa Criterio CEAM
   vecOn.ceam = theme.key === 'ceam';
   syncVec();
   if (themeLayer) { map.removeLayer(themeLayer); themeLayer = null; }
   const t = THEMES[theme.key];
+  const wait = t && needLayers(themeNeeds(t));
+  layerBusy(wait ? theme.key : null);
+  if (!wait) return drawTheme(t);
+  $('#legend').style.display = '';
+  $('#legend').innerHTML = `<h3 class="lg-title">${t.name}</h3><p class="muted lg-loading" role="status">Cargando la capa…</p>`;
+  return wait.then(() => { if (seq === themeSeq) { layerBusy(null); drawTheme(t); } }, (e) => {
+    if (seq !== themeSeq) return;
+    layerBusy(null);
+    console.error(e);
+    $('#legend').innerHTML = `<h3 class="lg-title">${t.name}</h3><p class="muted" role="alert">No se pudo cargar la capa. Comprueba la conexión.</p>
+      <button type="button" class="chip lg-retry">Reintentar</button>`;
+    $('#legend .lg-retry').onclick = () => renderTheme();
+  });
+}
+function drawTheme(t) {
   renderLegend();
   if (!t) return;
   const img = ctx.createImageData(W, H);
@@ -672,7 +723,6 @@ const vec = {
       { permanent: true, direction: 'center', className: 'mun-label hit' }),
   }),
 };
-const CEAM_TAG = { mayor: ['#a50026', 'mayor severidad'], menor: ['#1a9850', 'menor severidad'], pendiente: ['#6b6b6b', 'pendiente de evaluar'] };
 vec.ceam = L.geoJSON(ceamZonas, {
   pane: 'vec',
   pointToLayer: (f, ll) => L.circleMarker(ll, { radius: 7, color: '#fff', weight: 2, fillColor: CEAM_TAG[f.properties.ceam][0], fillOpacity: 1 })
@@ -750,7 +800,38 @@ function pill(color, text) {
   const dark = (L0 + 0.05) / (lum([17, 17, 17]) + 0.05) >= 1.05 / (L0 + 0.05);
   return `<span class="pill" style="background:rgb(${c});color:${dark ? '#111' : '#fff'}">${text}</span>`;
 }
+// capas que lee la ficha del punto (y la sección «Dónde recoger semilla»: pot, sub, elev)
+const POINT_LAYERS = ['inside', 'sev', 'owner', 'veg', 'sub', 'pot', 'act', 'eros', 'feas', 'slope', 'elev', 'dnbr', 'ndvi_b', 'ndvi_a',
+  'ndvi_n', 'dndmi', 'mun', ...(HAS_PN ? ['pn'] : []), ...(F.hideCeam ? [] : ['ceam', 'recov'])];
+let infoSeq = 0;
+function openInfo(html) {
+  const el = $('#info');
+  el.innerHTML = html;
+  el.classList.remove('hidden');
+  el.scrollTop = 0;
+  document.body.classList.add('info-open');
+  $('.close', el).onclick = closeInfo;
+}
+// la primera consulta descarga las capas que faltan (en paralelo) y después pinta la ficha
 function showInfo(i, ll, byKeyboard = false) {
+  const seq = ++infoSeq;
+  const head = `<button type="button" class="close" aria-label="Cerrar la ficha del punto">×</button>`;
+  const wait = needLayers(POINT_LAYERS, (n, tot) => {
+    const p = $('#info .info-loading');
+    if (p && seq === infoSeq) p.textContent = `Descargando los datos del punto (${n} de ${tot} capas)…`;
+  });
+  if (!wait) return renderInfo(i, ll, byKeyboard);
+  openInfo(`${head}<h3 id="info-title" tabindex="-1">Punto consultado</h3><small>${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)}</small>
+    <p class="muted info-loading" role="status">Descargando los datos del punto…</p>`);
+  if (byKeyboard) $('#info-title').focus();
+  const live = () => seq === infoSeq && !$('#info').classList.contains('hidden');
+  wait.then(() => { if (live()) renderInfo(i, ll, byKeyboard); }, (e) => {
+    if (!live()) return;
+    console.error(e);
+    openInfo(`${head}<h3 id="info-title" tabindex="-1">Punto consultado</h3><p class="muted" role="alert">No se pudieron cargar los datos del punto. Comprueba la conexión y vuelve a pulsar el mapa.</p>`);
+  });
+}
+function renderInfo(i, ll, byKeyboard) {
   const pt = [ll.lng, ll.lat];
   const monte = montes.features.find((f) => inFeature(pt, f.geometry));
   const fuegos = incendios.features.filter((f) => inFeature(pt, f.geometry)).map((f) => f.properties.anyo).sort();
@@ -773,7 +854,7 @@ function showInfo(i, ll, byKeyboard = false) {
     ['Altitud · pendiente', `${fmt(G.elev[i] * (meta.elev_step || 5) + (meta.elev_offset || 0))} m · ${fmt(G.slope[i])} %`],
     ['Incendios previos', fuegos.length ? fuegos.join(', ') : `Ninguno desde ${F.firesFrom}`],
     [`Sequedad ${month(SC.abril)} → ${month(SC.antes)}`, G.dndmi[i] ? `NDMI ${fmt((G.dndmi[i] - 100) / 100, 2)}` : 's/d'],
-    ...(G.ceam[i] && !F.hideCeam ? [['Criterio CEAM', `${pill(C.ceam[G.ceam[i]], leg.ceam[G.ceam[i]])}<br><small>Cobertura vegetal estimada: ${fmt(G.recov[i])} % (${CEAM_DATE}). El CEAM lo evalúa a 1–2 años del incendio.</small>`]] : []),
+    ...(!F.hideCeam && G.ceam[i] ? [['Criterio CEAM', `${pill(C.ceam[G.ceam[i]], leg.ceam[G.ceam[i]])}<br><small>Cobertura vegetal estimada: ${fmt(G.recov[i])} % (${CEAM_DATE}). El CEAM lo evalúa a 1–2 años del incendio.</small>`]] : []),
   ];
   let html = `<button type="button" class="close" aria-label="Cerrar la ficha del punto">×</button><h3 id="info-title" tabindex="-1">${inside ? 'Punto afectado' : 'Punto consultado'}</h3><small>${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)}</small>`;
   html += `<dl>${rows.map(([k, x]) => `<dt>${k}</dt><dd>${x}</dd>`).join('')}</dl>`;
@@ -787,15 +868,10 @@ function showInfo(i, ll, byKeyboard = false) {
     if (e >= 3) html += `<div class="act" style="border-left:3px solid ${C.eros[e]}"><b>⚠ ${EMERG.corto}</b> (riesgo ${leg.eros[e].toLowerCase()})<ul>${EMERG.como.map((x) => `<li>${x}</li>`).join('')}</ul></div>`;
     if (ai && a !== 5) html += `<div class="act" style="border-left:3px solid ${C.act[a]}"><b>${ai.corto}</b><p>${ai.que}</p><ul>${ai.como.map((x) => `<li>${x}</li>`).join('')}</ul></div>`;
   }
-  const el = $('#info');
-  el.innerHTML = html;
-  el.classList.remove('hidden');
-  el.scrollTop = 0;
-  document.body.classList.add('info-open');
+  openInfo(html);
   // lectores de pantalla: se anuncia la ficha; con teclado, el foco va a la ficha y al cerrarla vuelve al mapa
   announce(`Ficha del punto: ${inside ? 'dentro del área quemada' : 'fuera del área quemada'}${G.mun[i] ? `, ${meta.municipios[G.mun[i] - 1]}` : ''}.`);
   if (byKeyboard) $('#info-title').focus();
-  $('.close', el).onclick = closeInfo;
 }
 // región viva (oculta) para avisos a lectores de pantalla
 function announce(msg) {
@@ -860,125 +936,16 @@ $('.skip-link').addEventListener('click', (e) => { e.preventDefault(); $('.tabs 
   L.DomEvent.disableScrollPropagation(lg);
 }
 
-function bars(obj, colors, total) {
-  const entries = Object.entries(obj).filter(([, v]) => v > 0);
-  const max = total || Math.max(...entries.map(([, v]) => v));
-  return `<div class="bars">${entries.map(([k, v]) => {
-    const c = colors ? colors(k) : '#888';
-    return `<div class="bar"><div class="lbl"><span class="sw" style="background:${c}"></span><span title="${k}">${k}</span></div><div class="val">${ha(v)}</div><div class="track"><div class="fill" style="width:${(v / max) * 100}%;background:${c}"></div></div></div>`;
-  }).join('')}</div>`;
-}
-const byLabel = (legend, colors) => (lbl) => colors[Object.keys(legend).find((k) => legend[k] === lbl)] || '#999';
-
-// --- Resumen
-const CEAM_REF = F.ceamRef;
-function ceamTable() {
-  const g = S.grid_ha, v = S.veg_before, q = S.sequedad;
-  const pct = (x) => `${fmt((x / g) * 100)} %`;
-  const rel = (a, b) => `${fmt(((b - a) / Math.abs(a)) * 100)} %`;
-  const rows = [
-    ['Superficie quemada', `${fmt(CEAM_REF.ha)} ha`, `${fmt(g)} ha`, 'Nosotros usamos lo que se ve quemado desde satélite (Copernicus); el CEAM, el perímetro.'],
-    ['Dentro del Parque Natural', `${CEAM_REF.pn} %`, pct(S.pn_ha), ''],
-    ['Parte del parque quemada', `${CEAM_REF.parque} %`, `${fmt((S.pn_ha / S.pn_total_ha) * 100)} %`, ''],
-    ['Severidad más alta', `${CEAM_REF.muyAlta} % "muy alta"`, `${pct(S.severity.Alta || 0)} "alta"`, 'Umbrales distintos: nuestra clase "alta" (dNBR > 0,66) es más amplia.'],
-    ['Pinar', `${CEAM_REF.pinar} %`, pct((v['Pinar de pino carrasco'] || 0) + (v['Pinar de rodeno (P. pinaster)'] || 0)), `Más ${pct(v['Bosque mixto pino + frondosas'] || 0)} de bosque mixto.`],
-    ['Matorral', `${CEAM_REF.matorral} %`, pct((v.Matorral || 0) + (v['Pastizal-matorral'] || 0)), 'Cartografías distintas: el Mapa Forestal clasifica como bosque mucho pinar ralo.'],
-    ['Alcornocal', `${CEAM_REF.alcornocal} %`, pct(v.Alcornocal || 0), ''],
-    ['Pérdida de humedad abr → jul', `${CEAM_REF.ndmi} %`, rel(q.ndmi_abril, q.ndmi_julio), `NDMI medio ${fmt(q.ndmi_abril, 2)} → ${fmt(q.ndmi_julio, 2)} (4 abr → 3 jul).`],
-    ['Pérdida de verdor abr → jul', `${CEAM_REF.ndvi} %`, rel(q.ndvi_abril, q.ndvi_julio), `NDVI medio ${fmt(q.ndvi_abril, 2)} → ${fmt(q.ndvi_julio, 2)}; depende mucho de las fechas exactas.`],
-  ];
-  const zonas = ceamZonas.features.map((f) => {
-    const p = f.properties;
-    const d = p.dnbr_500m;
-    const ok = p.ceam === 'mayor' ? d >= 0.44 : p.ceam === 'menor' ? d < 0.44 : null;
-    return `<tr><td>${p.nombre}</td><td>${CEAM_TAG[p.ceam][1]}</td><td>${d == null ? 's/d' : fmt(d, 2)}</td><td>${ok == null ? '—' : ok ? '✓ coincide' : '✗ no coincide'}</td></tr>`;
-  }).join('');
-  return `<table><thead><tr><th>Dato</th><th>CEAM</th><th>Esta app</th></tr></thead><tbody>
-      ${rows.map(([a, b, c, n]) => `<tr><td>${a}${n ? `<br><small class="muted">${n}</small>` : ''}</td><td>${b}</td><td>${c}</td></tr>`).join('')}
-    </tbody></table>
-    <h3>Zonas que cita el CEAM</h3>
-    <table><thead><tr><th>Paraje</th><th>CEAM</th><th>dNBR medio (500 m)</th><th>¿Coincide?</th></tr></thead><tbody>${zonas}</tbody></table>
-    <p class="muted">"Coincide" si nuestra severidad media alrededor del paraje es moderada-alta o alta (dNBR ≥ 0,44) donde el CEAM indica mayor severidad,
-    y menor donde indica menor severidad. Algunos parajes son zonas amplias y aquí se representan con un punto del Nomenclátor del IGN.
-    Las cifras del CEAM son provisionales y proceden de su nota de agosto de 2026.</p>`;
-}
-// evolución del verdor año a año (solo si hay escenas posteriores, como en Bejís)
-function recoveryTable() {
-  const q = S.ndvi_serie, r = S.ndvi_serie_ref;
-  if (!q || Object.keys(q).length < 4) return '';
-  const base = q[SC.despues];
-  const rows = Object.keys(q).map((k) => {
-    const yrs = +k.slice(0, 4) - S.fire_year;
-    const rec = k === SC.antes ? null : Math.max(0, Math.min(1, (q[k] - base) / (r[k] - base)));
-    const lbl = k === SC.antes ? 'Antes del incendio' : k === SC.despues ? 'Tras el incendio' : `${yrs} año${yrs > 1 ? 's' : ''} después`;
-    return `<tr><td>${lbl}<br><small class="muted">${day(k)}</small></td><td>${fmt(q[k], 2)}</td><td>${fmt(r[k], 2)}</td>
-      <td>${rec == null ? '—' : `${fmt(rec * 100)} %<div class="track"><div class="fill" style="width:${rec * 100}%;background:#1a9850"></div></div>`}</td></tr>`;
-  }).join('');
-  return `<h2>¿Cuánto ha reverdecido?</h2>
-    <table class="recov"><thead><tr><th>Imagen</th><th>NDVI quemado</th><th>NDVI sin quemar</th><th>Recuperado</th></tr></thead><tbody>${rows}</tbody></table>
-    <p class="muted">NDVI medio (verdor) de lo que ardió con severidad moderada-alta o alta, frente al monte que no ardió, en las mismas fechas.
-    "Recuperado" es la parte de la diferencia que ya se ha cerrado desde el incendio. Que vuelva el verde no significa que haya vuelto el bosque:
-    los primeros años son sobre todo matorral, hierba y rebrotes.</p>`;
-}
+// --- Resumen (summary.js). Cada index.html ya lo trae prerenderizado (scripts/prerender_summary.mjs) con su huella en
+// data-prerender: si coincide con la del HTML que sale de los datos y el código actuales, no se toca (sin parpadeo ni saltos);
+// si no (datos o código nuevos sin volver a prerenderizar, o falta el prerenderizado), se pinta de nuevo.
 {
-  const sev = S.severity;
-  const sevHigh = (sev['Moderada-alta'] || 0) + (sev.Alta || 0);
-  const pine = S.pine_ha ?? (S.veg_before['Pinar de pino carrasco'] || 0) + (S.veg_before['Pinar de rodeno (P. pinaster)'] || 0) + (S.veg_before['Bosque mixto pino + frondosas'] || 0)
-    + (S.veg_before['Pinar de montaña (P. nigra, P. sylvestris)'] || 0);
-  const feas = S.feasibility;
-  const feasOk = (feas['Alta (≥70)'] || 0) + (feas['Media (45–70)'] || 0);
-  const potLabels = Object.fromEntries(Object.entries(leg.pot).map(([k, v]) => [v, POT_INFO[k]?.corto || v]));
-  const potShort = Object.fromEntries(Object.entries(S.potential).map(([k, v]) => [potLabels[k] || k, v]));
-  const T = S.arboles;
-  const mill = (n) => `${fmt(n / 1e6, 1)} M`;
-  const mun = Object.fromEntries(Object.entries(S.municipios || {}).map(([k, v]) => [k, v.total]));
-  $('#tab-resumen').innerHTML = `
-    <div class="kpis">
-      <div class="kpi accent"><b>${F.official.value}</b><span>${F.official.label}</span></div>
-      <div class="kpi"><b>${ha(S.ems_ha)}</b><span>área quemada cartografiada por satélite (Copernicus ${F.ems})</span></div>
-      <div class="kpi"><b>${ha(S.forest_ha)}</b><span>de esa área era forestal (${fmt((S.forest_ha / S.grid_ha) * 100)} %)</span></div>
-      ${HAS_PN ? `<div class="kpi"><b>${ha(S.pn_ha)}</b><span>dentro ${PARK_IN}</span></div>` : ''}
-      <div class="kpi accent"><b>${ha(S.public_ha)}</b><span>es monte público catalogado (${fmt((S.public_ha / S.grid_ha) * 100, 1)} %)</span></div>
-      <div class="kpi"><b>${ha(S.recurrent_ha)}</b><span>ya había ardido al menos una vez desde ${F.firesFrom}</span></div>
-      ${T ? `<div class="kpi accent"><b>≈ ${mill(T.total)} árboles</b><span>en la zona quemada (entre ${mill(T.total_ci90[0])} y ${mill(T.total_ci90[1])})</span></div>
-      <div class="kpi accent"><b>≈ ${mill(T.muertos)} muertos</b><span>${F.arbolesNota}</span></div>` : ''}
-    </div>
-    <div class="callout">
-      <b>En pocas palabras.</b> El ${fmt((sevHigh / S.grid_ha) * 100)} % del área ardió con severidad moderada-alta o alta.
-      Antes dominaban los pinares (${ha(pine)}), pero en la mayor parte de este terreno la vegetación natural sería
-      ${F.potential}. Es viable recuperar esa vegetación en
-      <b>${ha(feasOk)}</b> (${fmt((feasOk / S.forest_ha) * 100)} % del área forestal), parte de forma natural y parte con ayuda.
-      ${S.public_ha / S.grid_ha < 0.1 ? 'Casi todo es <b>propiedad privada</b>, así que el plan depende de acuerdos con propietarios.'
-        : `El ${fmt((S.public_ha / S.grid_ha) * 100)} % es <b>monte público</b>, donde ${ADMIN} puede actuar directamente; en el resto, sobre todo privado, hacen falta acuerdos con los propietarios.`}
-      ${F.calloutExtra ? F.calloutExtra(S, ha) : ''}
-    </div>
-    <h2>Severidad del fuego</h2>
-    ${bars(sev, byLabel(C.sevLbl, C.sev))}
-    <h2>Qué había antes</h2>
-    ${bars(S.veg_before, byLabel(leg.veg, C.veg))}
-    <h2>Qué debería haber (vegetación potencial)</h2>
-    ${bars(potShort, (k) => C.pot[Object.keys(POT_INFO).find((i) => POT_INFO[i].corto === k)])}
-    <h2>Por municipio</h2>
-    ${bars(mun, () => '#7a6a5a')}
-    <p class="muted">${F.munNota || 'Superficie vista quemada por satélite; las cifras oficiales por municipio suelen ser mayores porque usan el perímetro exterior.'}</p>
-    ${T ? `<h2>¿Cuántos árboles ardieron?</h2>
-    <table><thead><tr><th>Tipo de bosque</th><th>ha</th><th>árboles/ha</th><th>árboles</th></tr></thead><tbody>
-      ${Object.entries(T.por_clase).filter(([, c]) => c.arboles > 0).map(([k, c]) => `<tr><td>${wikiLabel(k)}</td><td>${fmt(c.ha)}</td><td>${fmt(c.pies_ha)}</td><td>${fmt(c.arboles)}</td></tr>`).join('')}
-    </tbody><tfoot><tr><td>Total</td><td></td><td></td><td>${fmt(T.total)}</td></tr></tfoot></table>
-    <p class="muted">Árboles con tronco de al menos 7,5 cm de diámetro, según ${T.parcelas_dentro} parcelas del Inventario Forestal Nacional
-    (IFN3, medidas en 2006) que caen dentro del área quemada. De ellos, unos ${mill(T.muertos_coniferas)} pinos habrían muerto (no rebrotan)
-    y unas ${fmt(T.muertos_frondosas / 1e3)} mil frondosas; el resto de frondosas (${mill(T.frondosas - T.muertos_frondosas)}) debería rebrotar.
-    No incluye árboles jóvenes ni dispersos en el matorral.${T.ha_ardidas_tras_ifn ? ` Tampoco cuenta ${ha(T.ha_ardidas_tras_ifn)} que volvieron
-    a arder después del inventario${F.reburnNota ?? ' (sobre todo en el incendio de Andilla de 2012)'}: allí solo había regenerado joven.` : ''} Ver método en Fuentes.</p>` : ''}
-    ${recoveryTable()}
-    ${CEAM_REF ? `<h2>Comparación con el CEAM</h2>${ceamTable()}` : ''}
-    <h2>¿De quién es?</h2>
-    ${bars(S.owner, byLabel(leg.owner, C.owner))}
-    <h2>¿Es posible recuperarlo?</h2>
-    ${bars(feas, byLabel(leg.feas, C.feas))}
-    <p class="muted">Viabilidad de llegar a la vegetación potencial en ~30 años, combinando severidad, capacidad de rebrote
-    de lo que había, incendios previos, pendiente y el recubrimiento ya visible por satélite. Pulsa cualquier punto del mapa para ver su ficha.</p>
-  `;
+  const el = $('#tab-resumen');
+  const html = SUM.summaryHtml({ S, F, leg, POT_INFO, ceamZonas });
+  if (el.dataset.prerender !== SUM.summaryHash(html)) {
+    el.innerHTML = html;
+    el.dataset.prerender = 'runtime';
+  }
 }
 
 // --- Mapa (capas)
@@ -1051,14 +1018,16 @@ function munCard() {
   if (!munF.idx) { el.innerHTML = ''; return; }
   let tot = 0, forest = 0, pub = 0;
   const sev = {}, veg = {}, act = {};
-  for (let i = 0; i < N; i++) {
-    if (G.mun[i] !== munF.idx || !G.inside[i]) continue;
-    tot++;
-    if (FOREST(G.veg[i])) forest++;
-    if (PUBLIC(G.owner[i])) pub++;
-    sev[G.sev[i]] = (sev[G.sev[i]] || 0) + 1;
-    veg[G.veg[i]] = (veg[G.veg[i]] || 0) + 1;
-    act[G.act[i]] = (act[G.act[i]] || 0) + 1;
+  const { mun: cm, veg: cv, owner: co, sev: cs, act: ca } = TB.cols;
+  for (let j = 0; j < TB.len; j++) { // tabla de superficies (solo área quemada): n píxeles por fila
+    if (cm[j] !== munF.idx) continue;
+    const n = TB.n ? TB.n[j] : 1;
+    tot += n;
+    if (FOREST(cv[j])) forest += n;
+    if (PUBLIC(co[j])) pub += n;
+    sev[cs[j]] = (sev[cs[j]] || 0) + n;
+    veg[cv[j]] = (veg[cv[j]] || 0) + n;
+    act[ca[j]] = (act[ca[j]] || 0) + n;
   }
   const h = (n) => n * PIX_HA;
   const pct = (n) => (tot ? `${fmt((n / tot) * 100)} %` : '—');
@@ -1169,16 +1138,18 @@ const plan = {
 };
 if (F.sinVaersa) delete RECARGO.vaersa;
 function planAreas() {
-  const r = { emerg: 0, 1: 0, 2: 0, 3: 0, 4: 0 };
-  for (let i = 0; i < N; i++) {
-    if (!G.inside[i]) continue;
-    const pub = PUBLIC(G.owner[i]);
+  const r = { emerg: 0, 1: 0, 2: 0, 3: 0, 4: 0 }; // píxeles; al final, ha
+  const { owner: co, eros: ce, act: ca } = TB.cols;
+  for (let j = 0; j < TB.len; j++) { // tabla de superficies (solo área quemada)
+    const n = TB.n ? TB.n[j] : 1;
+    const pub = PUBLIC(co[j]);
     const longTerm = plan.scope === 'todo' || pub;
     const emerg = plan.scope !== 'publico' || pub;
-    if (emerg && G.eros[i] >= 3) r.emerg += PIX_HA;
-    const a = G.act[i];
-    if (longTerm && a >= 1 && a <= 4) r[a] += PIX_HA;
+    if (emerg && ce[j] >= 3) r.emerg += n;
+    const a = ca[j];
+    if (longTerm && a >= 1 && a <= 4) r[a] += n;
   }
+  for (const k in r) r[k] *= PIX_HA;
   return r;
 }
 function renderPlan() {
@@ -1466,6 +1437,7 @@ const FIRE_LIST = [
   const root = new URL('./', import.meta.url); // app.js está en la raíz de public/
   const cur = Math.max(0, FIRE_LIST.findIndex((f) => f.dataDir === F.dataDir));
   const href = (f) => new URL(f.dir, root).href;
+  $('.fire-switch-ph')?.remove(); // hueco reservado en index.html (sin salto de diseño)
   $('.brand').insertAdjacentHTML('beforeend', `<div class="fire-switch"><span id="fire-switch-lbl">Incendio:</span>
     <select id="fire-sel">${FIRE_LIST.map((f, i) => `<option value="${href(f)}" data-a="${esc(f.name)}" data-b="${esc(f.detail)}"${i === cur ? ' selected' : ''}>${esc(f.label)}</option>`).join('')}</select></div>`);
   const sel = $('#fire-sel');
@@ -1580,7 +1552,7 @@ function seedInit(d) {
   // ficha del punto: se añade la sección cada vez que se rehace la ficha
   const info = $('#info');
   new MutationObserver(() => {
-    if (info.classList.contains('hidden') || $('.seed-sec', info) || !marker) return;
+    if (info.classList.contains('hidden') || $('.seed-sec', info) || $('.info-loading', info) || !marker) return;
     const html = seedSection(marker.getLatLng());
     if (html) ($('.act', info) ? [...info.querySelectorAll('.act')][0] : info.lastElementChild)?.insertAdjacentHTML('afterend', html);
   }).observe(info, { childList: true });

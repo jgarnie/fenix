@@ -6,10 +6,21 @@ Publicado en https://jgarnie.github.io/fenix/ (GitHub Pages desde `public/`, ver
 
 ## Estructura
 - `public/app.js`, `public/style.css`, `public/series.js`: visor común a todos los incendios.
+- `public/summary.js`: HTML de la pestaña «Resumen» (`summaryHtml`) y lo que comparte con app.js (formato, paletas, enlaces a
+  Wikipedia, barras). Sin DOM ni red: lo usan app.js y `scripts/prerender_summary.mjs`, que escribe ese HTML en cada `index.html`
+  entre `<!-- prerender:summary -->` y `<!-- /prerender:summary -->` (+ huella en `data-prerender` de `#tab-resumen`), así el resumen
+  se ve en el primer pintado y sin JavaScript. app.js lo deja intacto si la huella coincide con la del HTML que genera; si no, lo
+  repinta. **Ejecutarlo tras `build_data.py`/`trees.py` o al cambiar `summary.js`, `series.js` o un `fire.js`** (`--check` comprueba;
+  necesita los `data/` locales, por eso no va en el despliegue de Pages). Cambios del resumen: en `summary.js`, nunca a mano en el HTML.
 - `public/<incendio>/index.html` + `fire.js`: textos y datos propios de cada incendio (Espadà vive en la raíz de `public/`).
   Incendios: `public/` (Espadà 2026), `bejis/` (2022), `tietar/` (2026, Ávila-Madrid), `villanueva-de-viver/` (Villanueva de Viver – Alto Mijares, 2023, Castellón-Teruel).
 - `scripts/build_data.py <clave>`: genera `public/<out>/data/` (claves en `FIRES`: espada, bejis, tietar, villanueva-de-viver).
 - `scripts/trees.py <clave>`: árboles quemados (IFN3). Ejecutar después de `build_data.py`.
+- `scripts/split_grid.py [clave…]`: trocea `data/grid.bin.gz` (ya generado; no recalcula ni descarga nada) en `data/grid/<capa>.bin.gz`
+  + `data/grid/index.json` (version, generated, width, height y layers de `meta.json`). La web solo descarga al abrir la máscara
+  `inside`; el resto de capas, al elegirlas en la leyenda, al consultar un punto o al filtrar (`needLayers()` en app.js). Si faltan
+  o no coinciden con `meta.json`, app.js usa `grid.bin.gz` entero. `publish_data.sh` lo ejecuta siempre antes de publicar.
+  `grid.bin.gz` se sigue publicando: lo leen el MCP (`mcp/src/core.js`), `build_point.py`, `build_priority.py`, `build_cube.py`…
 - `scripts/publish_data.sh`: los datos generados NO se versionan aquí; se suben (un único commit forzado) al repo
   `jgarnie/fenix-data`, que sirve la web publicada. Sobrescribe los datos de todos los incendios a la vez.
 - `data-raw/`: descargas cacheadas (no versionado). Borrar un fichero fuerza su descarga en la siguiente ejecución.
@@ -29,8 +40,11 @@ Publicado en https://jgarnie.github.io/fenix/ (GitHub Pages desde `public/`, ver
   `/api/incendios/{slug}/superficies`: filtrar y agrupar la tabla cuesta ~1–2 ms de CPU (cabe en el Worker gratuito). Se versiona con `public/api/`.
 - Guías de experto (`mcp/src/guides.js`): prompts MCP `guia_*` y herramienta `guia_experta` (también `/api/guia`). Solo criterios con
   fuente (Fénix, CEAM, Keeley et al. 1999, Castro et al. 2002, RD 289/2003); si cambian los criterios del modelo, actualizarlas.
-- **Orden de regeneración de un incendio**: `build_data.py` → `trees.py` → `node scripts/build_api.mjs` → `build_point.py` →
-  `build_priority.py` → `build_seed.py` → `build_cube.py`. **Publicar** = push a `main` (código, textos, `public/api/`) + `publish_data.sh` (rejillas y teselas) +
+- **Orden de regeneración de un incendio**: `build_data.py` → `split_grid.py` → `trees.py` → `node scripts/build_api.mjs` →
+  `node scripts/prerender_summary.mjs` → `build_point.py` → `build_priority.py` → `build_seed.py` → `build_cube.py`. La web saca de `<slug>.superficies.json` (`build_cube.py`)
+  las cifras del plan, la tabla de series y la tarjeta del municipio sin descargar la rejilla; si su total de píxeles no coincide con
+  la máscara `inside`, las calcula de la rejilla (más lento): **regenerar el cubo siempre que cambie la rejilla**.
+  **Publicar** = push a `main` (código, textos, `public/api/`) + `publish_data.sh` (rejillas, capas y teselas) +
   `npx wrangler deploy` en `mcp/worker` **siempre después de `publish_data.sh`** (aunque no cambie `mcp/src`: así ningún
   isolate mezcla un `meta.json` viejo con teselas nuevas; la caché del núcleo caduca cada 10 min, pero el redespliegue la
   vacía al instante) + release del `.mcpb` con versión nueva si cambia `mcp/src`.
@@ -48,6 +62,12 @@ Publicado en https://jgarnie.github.io/fenix/ (GitHub Pages desde `public/`, ver
   extensión» en `mcp/README.md` (copia con `npm ci --omit=dev`, `mcpb validate`, `mcpb pack`). Los patrones de
   `.mcpbignore` deben ir anclados (`/dist/`): sin barra excluyen el `dist/` del SDK y la extensión no arranca.
   Probar siempre el `.mcpb` desempaquetado con un cliente MCP antes de distribuirlo.
+- **Caché del código**: cada `index.html` pide `style.css`, `app.js`, `fire.js`, `series.js` y `summary.js` con `?v=<FENIX_V>`
+  (`var stamp = '<versión>-<huella>'`), que escribe `node scripts/stamp_assets.mjs` (huella SHA-256 de esos ficheros + `version.json`).
+  Lo ejecutan `bump_version.mjs` y el despliegue de Pages (`.github/workflows/pages.yml`), así que nunca se sirve código viejo;
+  conviene ejecutarlo también antes de cada push con cambios de código (`--check` comprueba; igual `prerender_summary.mjs --check`).
+  La marca no depende del resumen prerenderizado (solo reescribe la línea `var stamp`): da igual cuál de los dos se ejecute antes. En `localhost`/`127.0.0.1` se usa
+  `Date.now()` (sin caché). Si se añade un fichero de código cargado con `?v=`, añadirlo a la huella de `stamp_assets.mjs`.
 - `public/og/*.jpg`: imágenes de vista previa para redes (1200×630). Al añadir un incendio, crear la suya y las etiquetas og/twitter.
 
 ## Reglas del proyecto
@@ -62,7 +82,7 @@ Publicado en https://jgarnie.github.io/fenix/ (GitHub Pages desde `public/`, ver
   (`L.Control.Credit` en `app.js`, clase `.map-credit`). La idea es que la gente pida mapas.
 - Los créditos de las fuentes (atribución de Leaflet) van plegados tras el botón ⓘ en todos los tamaños; el estado se recuerda
   en `localStorage` (`fenix-creditos-abiertos`). Las licencias completas siguen en Fuentes.
-- Al añadir un incendio: entrada en `FIRES` (build_data.py, trees.py, build_api.mjs y build_point.py), carpeta `public/<x>/`, entrada en `FIRE_LIST` (app.js: `name`, `detail` y `label`)
+- Al añadir un incendio: entrada en `FIRES` (build_data.py, trees.py, build_api.mjs y build_point.py; `DIRS` en split_grid.py y prerender_summary.mjs; marcadores `prerender:summary` en su `#tab-resumen`), carpeta `public/<x>/`, entrada en `FIRE_LIST` (app.js: `name`, `detail` y `label`)
   (`public/app.js`, el selector "Incendio:" de la cabecera; ya no hay `otherFire` en cada `fire.js`), `.gitignore`, `publish_data.sh`, README y tarjeta og.
 - No publicar (push a `main`, `publish_data.sh`, `npm publish` del MCP, releases con el `.mcpb` ni `wrangler deploy`) sin confirmación del usuario.
 - Las respuestas del MCP terminan siempre con la fuente, el aviso de no oficial y la firma del autor: mantenerlo.
@@ -76,7 +96,8 @@ Publicado en https://jgarnie.github.io/fenix/ (GitHub Pages desde `public/`, ver
   portada y OpenAPI).
 - **Qué subir**: PARCHE = arreglos y correcciones de datos o textos; MENOR = incendio, herramienta o función nueva;
   MAYOR = cambios incompatibles en API/MCP/formato de datos (la 1.0.0 se reserva para después de una revisión experta).
-- **Cada versión**: entrada en `CHANGELOG.md` (pasar «sin publicar» a la fecha) → `bump_version.mjs` → regenerar lo que
+- **Cada versión**: entrada en `CHANGELOG.md` (pasar «sin publicar» a la fecha) → `bump_version.mjs` (también la marca de caché
+  `FENIX_V` de los `index.html`, vía `stamp_assets.mjs`) → regenerar lo que
   toque (`build_data.py`, `trees.py`, `build_api.mjs`, `build_point.py`, …) → `cd mcp && npx @anthropic-ai/mcpb pack . dist/fenix.mcpb`.
 - **Orden de publicación** (siempre con confirmación del usuario): push a `main` → `bash scripts/publish_data.sh` →
   `cd mcp/worker && npx wrangler deploy` → `git tag vX.Y.Z && git push origin vX.Y.Z` →

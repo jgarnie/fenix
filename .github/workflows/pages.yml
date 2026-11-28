@@ -24,6 +24,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      # marca de versión del código (window.FENIX_V en cada index.html) según el contenido publicado: aunque no se haya
+      # ejecutado bump_version.mjs / stamp_assets.mjs antes del push, el navegador nunca reutiliza código viejo
+      - run: node scripts/stamp_assets.mjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public

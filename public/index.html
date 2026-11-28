@@ -25,16 +25,43 @@
   <meta name="theme-color" content="#1d211e">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%94%A5%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-  <!-- código y estilos siempre en su última versión (los datos sí se cachean) -->
-  <script>document.write('<link rel="stylesheet" href="style.css?v=' + Date.now() + '">');</script>
+  <!-- Código y estilos: una sola marca de versión (FENIX_V) para app.js, fire.js, series.js, summary.js y style.css. La escribe
+       scripts/stamp_assets.mjs (versión + huella del contenido; la ejecutan bump_version.mjs y el despliegue de Pages):
+       el navegador los guarda en caché entre visitas y un cambio de código cambia la marca y los vuelve a pedir.
+       Los cuatro módulos se piden a la vez (modulepreload) y los datos de la primera vista se descargan ya desde aquí:
+       app.js (loadData) reutiliza window.FENIX_PRE. Si cambia la lista de ficheros, la carpeta de datos (dataDir en
+       fire.js) o el slug de la API, cambiarlo también aquí; si no coinciden, app.js los vuelve a descargar. -->
+  <script>
+    (function (root, dir, slug) {
+      var stamp = '0.3.0-a6066728'; // scripts/stamp_assets.mjs (no editar a mano)
+      // en local (localhost) siempre la última versión, sin caché, para poder editar y recargar
+      var v = window.FENIX_V = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ? String(Date.now()) : stamp;
+      document.write('<link rel="stylesheet" href="' + root + 'style.css?v=' + v + '">');
+      [root + 'app.js', 'fire.js', root + 'series.js', root + 'summary.js'].forEach(function (m) {
+        document.write('<link rel="modulepreload" href="' + m + '?v=' + v + '">');
+      });
+      var base = location.hostname.endsWith('github.io') ? location.origin + '/fenix-data/' + dir + '/data/' : new URL('data/', location.href).href;
+      var pre = window.FENIX_PRE = {};
+      // primera vista: meta.json, máscara del área quemada (grid/inside), capas vectoriales y tabla de superficies (api/);
+      // el resto de capas de la rejilla las pide app.js cuando hacen falta
+      ['meta.json', 'grid/index.json', 'grid/inside.bin.gz', 'montes.geojson', 'perimetro.geojson', 'parque_natural.geojson',
+        'incendios_previos.geojson', 'municipios.geojson', 'ceam_zonas.geojson'].map(function (f) { return base + f; })
+        .concat(new URL(root + 'api/' + slug + '.superficies.json', location.href).href).forEach(function (u) {
+          var p = pre[u] = fetch(u);
+          p.catch(function () {}); // el error lo gestiona app.js (vuelve a intentarlo y, si falla, «Reintentar»)
+        });
+    })('', 'vallduixo', 'espada');
+  </script>
 </head>
-<body>
+<body class="is-loading">
   <aside id="panel">
     <button class="sheet-handle" id="sheet-handle" aria-label="Expandir o contraer el panel" aria-expanded="false"><span></span></button>
     <header class="brand">
       <div>
         <h1>Espadà después del fuego</h1>
         <p class="sub">Incendio de la Vall d'Uixó · 25 jul – 1 ago 2026</p>
+        <!-- hueco del selector «Incendio:» (lo pone app.js): misma altura, para que el resumen no salte al llegar -->
+        <div class="fire-switch fire-switch-ph" aria-hidden="true"><span class="sel-btn fire">&nbsp;</span></div>
       </div>
     </header>
 
@@ -46,7 +73,60 @@
       <button role="tab" data-tab="fuentes">Fuentes</button>
     </nav>
 
-    <section class="tab active" id="tab-resumen"></section>
+    <!-- resumen prerenderizado (scripts/prerender_summary.mjs, mismo HTML que app.js con summary.js): se ve antes de que
+         llegue app.js; app.js lo deja tal cual si data-prerender coincide con la huella del HTML que genera, si no lo repinta -->
+    <section class="tab active" id="tab-resumen" data-prerender="ec38e495"><!-- prerender:summary (scripts/prerender_summary.mjs; datos de 2026-11-20, no editar a mano) -->
+    <div class="kpis">
+      <div class="kpi accent"><b>9.568 ha</b><span>superficie oficial (CCE Generalitat)</span></div>
+      <div class="kpi"><b>7342 ha</b><span>área quemada cartografiada por satélite (Copernicus EMSR905)</span></div>
+      <div class="kpi"><b>6838 ha</b><span>de esa área era forestal (93 %)</span></div>
+      <div class="kpi"><b>2674 ha</b><span>dentro del Parque Natural de la Serra d'Espadà</span></div>
+      <div class="kpi accent"><b>283 ha</b><span>es monte público catalogado (3,9 %)</span></div>
+      <div class="kpi"><b>1812 ha</b><span>ya había ardido al menos una vez desde 1993</span></div>
+      <div class="kpi accent"><b>≈ 2,2 M árboles</b><span>en la zona quemada (entre 1,7 M y 2,7 M)</span></div>
+      <div class="kpi accent"><b>≈ 1,5 M muertos</b><span>sobre todo pinos; la mayoría de alcornoques y carrascas rebrotará</span></div>
+    </div>
+    <div class="callout">
+      <b>En pocas palabras.</b> El 71 % del área ardió con severidad moderada-alta o alta.
+      Antes dominaban los pinares (4924 ha), pero en la mayor parte de este terreno la vegetación natural sería
+      <b>alcornocal</b> sobre el rodeno y <b>carrascal</b> sobre la caliza. Es viable recuperar esa vegetación en
+      <b>2732 ha</b> (40 % del área forestal), parte de forma natural y parte con ayuda.
+      Casi todo es <b>propiedad privada</b>, así que el plan depende de acuerdos con propietarios.
+      
+    </div>
+    <h2>Severidad del fuego</h2>
+    <div class="bars"><div class="bar"><div class="lbl"><span class="sw" style="background:#4d9221"></span><span title="No quemado">No quemado</span></div><div class="val">49 ha</div><div class="track"><div class="fill" style="width:1.8265347708495423%;background:#4d9221"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#fee08b"></span><span title="Baja">Baja</span></div><div class="val">517 ha</div><div class="track"><div class="fill" style="width:19.161942869845504%;background:#fee08b"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#fdae61"></span><span title="Moderada-baja">Moderada-baja</span></div><div class="val">1593 ha</div><div class="track"><div class="fill" style="width:59.0344929791412%;background:#fdae61"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#f46d43"></span><span title="Moderada-alta">Moderada-alta</span></div><div class="val">2699 ha</div><div class="track"><div class="fill" style="width:100%;background:#f46d43"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#a50026"></span><span title="Alta">Alta</span></div><div class="val">2494 ha</div><div class="track"><div class="fill" style="width:92.39746582194066%;background:#a50026"></div></div></div></div>
+    <h2>Qué había antes</h2>
+    <div class="bars"><div class="bar"><div class="lbl"><span class="sw" style="background:#d95f02"></span><span title="Alcornocal">Alcornocal</span></div><div class="val">451 ha</div><div class="track"><div class="fill" style="width:12.308447401428804%;background:#d95f02"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#1b9e77"></span><span title="Pinar de rodeno (P. pinaster)">Pinar de rodeno (P. pinaster)</span></div><div class="val">157 ha</div><div class="track"><div class="fill" style="width:4.275508534656705%;background:#1b9e77"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#66a61e"></span><span title="Pinar de pino carrasco">Pinar de pino carrasco</span></div><div class="val">3667 ha</div><div class="track"><div class="fill" style="width:100%;background:#66a61e"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#a6d854"></span><span title="Bosque mixto pino + frondosas">Bosque mixto pino + frondosas</span></div><div class="val">1100 ha</div><div class="track"><div class="fill" style="width:29.98582101761466%;background:#a6d854"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#00582a"></span><span title="Encinar, quejigar y frondosas">Encinar, quejigar y frondosas</span></div><div class="val">449 ha</div><div class="track"><div class="fill" style="width:12.251186126411081%;background:#00582a"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#e6ab02"></span><span title="Algarrobal / acebuchal">Algarrobal / acebuchal</span></div><div class="val">361 ha</div><div class="track"><div class="fill" style="width:9.838032393521296%;background:#e6ab02"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#b39ddb"></span><span title="Matorral">Matorral</span></div><div class="val">499 ha</div><div class="track"><div class="fill" style="width:13.598189453018486%;background:#b39ddb"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#e1d5ee"></span><span title="Pastizal-matorral">Pastizal-matorral</span></div><div class="val">154 ha</div><div class="track"><div class="fill" style="width:4.188253258439221%;background:#e1d5ee"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#f5eeb0"></span><span title="Agrícola">Agrícola</span></div><div class="val">459 ha</div><div class="track"><div class="fill" style="width:12.518405409827126%;background:#f5eeb0"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#8c8c8c"></span><span title="Artificial / minería">Artificial / minería</span></div><div class="val">44 ha</div><div class="track"><div class="fill" style="width:1.194306593226809%;background:#8c8c8c"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#a6cee3"></span><span title="Agua / humedal">Agua / humedal</span></div><div class="val">12 ha</div><div class="track"><div class="fill" style="width:0.3353874679609533%;background:#a6cee3"></div></div></div></div>
+    <h2>Qué debería haber (vegetación potencial)</h2>
+    <div class="bars"><div class="bar"><div class="lbl"><span class="sw" style="background:#e08214"></span><span title="Alcornocal">Alcornocal</span></div><div class="val">2224 ha</div><div class="track"><div class="fill" style="width:95.78326226471984%;background:#e08214"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#ffd92f"></span><span title="Carrascal termomediterráneo">Carrascal termomediterráneo</span></div><div class="val">2322 ha</div><div class="track"><div class="fill" style="width:100%;background:#ffd92f"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#5a5a1e"></span><span title="Carrascal mesomediterráneo">Carrascal mesomediterráneo</span></div><div class="val">2292 ha</div><div class="track"><div class="fill" style="width:98.72507214541069%;background:#5a5a1e"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#d9d9d9"></span><span title="Uso no forestal">Uso no forestal</span></div><div class="val">515 ha</div><div class="track"><div class="fill" style="width:22.190636171770688%;background:#d9d9d9"></div></div></div></div>
+    <h2>Por municipio</h2>
+    <div class="bars"><div class="bar"><div class="lbl"><span class="sw" style="background:#7a6a5a"></span><span title="Artana">Artana</span></div><div class="val">2533 ha</div><div class="track"><div class="fill" style="width:100%;background:#7a6a5a"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#7a6a5a"></span><span title="la Vall d'Uixó">la Vall d'Uixó</span></div><div class="val">1263 ha</div><div class="track"><div class="fill" style="width:49.87564644111958%;background:#7a6a5a"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#7a6a5a"></span><span title="Alcudia de Veo">Alcudia de Veo</span></div><div class="val">681 ha</div><div class="track"><div class="fill" style="width:26.89589830642296%;background:#7a6a5a"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#7a6a5a"></span><span title="Alfondeguilla">Alfondeguilla</span></div><div class="val">611 ha</div><div class="track"><div class="fill" style="width:24.13643361888595%;background:#7a6a5a"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#7a6a5a"></span><span title="Onda">Onda</span></div><div class="val">547 ha</div><div class="track"><div class="fill" style="width:21.586198728830286%;background:#7a6a5a"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#7a6a5a"></span><span title="Tales">Tales</span></div><div class="val">464 ha</div><div class="track"><div class="fill" style="width:18.30958114563184%;background:#7a6a5a"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#7a6a5a"></span><span title="Eslida">Eslida</span></div><div class="val">442 ha</div><div class="track"><div class="fill" style="width:17.441080099482846%;background:#7a6a5a"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#7a6a5a"></span><span title="Nules">Nules</span></div><div class="val">385 ha</div><div class="track"><div class="fill" style="width:15.21455923571908%;background:#7a6a5a"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#7a6a5a"></span><span title="la Vilavella">la Vilavella</span></div><div class="val">251 ha</div><div class="track"><div class="fill" style="width:9.896964194070506%;background:#7a6a5a"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#7a6a5a"></span><span title="Betxí">Betxí</span></div><div class="val">136 ha</div><div class="track"><div class="fill" style="width:5.372863290039872%;background:#7a6a5a"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#7a6a5a"></span><span title="Aín">Aín</span></div><div class="val">37 ha</div><div class="track"><div class="fill" style="width:1.452765386285579%;background:#7a6a5a"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#7a6a5a"></span><span title="Chóvar">Chóvar</span></div><div class="val">2 ha</div><div class="track"><div class="fill" style="width:0.0829023725869488%;background:#7a6a5a"></div></div></div></div>
+    <p class="muted">Superficie vista quemada por satélite; las cifras oficiales por municipio suelen ser mayores porque usan el perímetro exterior.</p>
+    <h2>¿Cuántos árboles ardieron?</h2>
+    <table><thead><tr><th>Tipo de bosque</th><th>ha</th><th>árboles/ha</th><th>árboles</th></tr></thead><tbody>
+      <tr><td><a class="wk" href="https://es.wikipedia.org/wiki/Quercus_suber" target="_blank" rel="noopener" title="Quercus suber en Wikipedia (se abre en otra pestaña)">Alcornocal</a></td><td>451</td><td>516</td><td>233.000</td></tr><tr><td><a class="wk" href="https://es.wikipedia.org/wiki/Pinus_pinaster" target="_blank" rel="noopener" title="Pinus pinaster en Wikipedia (se abre en otra pestaña)">Pinar de rodeno (P. pinaster)</a></td><td>157</td><td>611</td><td>96.000</td></tr><tr><td><a class="wk" href="https://es.wikipedia.org/wiki/Pinus_halepensis" target="_blank" rel="noopener" title="Pinus halepensis en Wikipedia (se abre en otra pestaña)">Pinar de pino carrasco</a></td><td>3667</td><td>407</td><td>1.494.000</td></tr><tr><td><a class="wk" href="https://es.wikipedia.org/wiki/Bosque_mixto" target="_blank" rel="noopener" title="Bosque mixto en Wikipedia (se abre en otra pestaña)">Bosque mixto pino + frondosas</a></td><td>1100</td><td>276</td><td>304.000</td></tr><tr><td><a class="wk" href="https://es.wikipedia.org/wiki/Quercus_rotundifolia" target="_blank" rel="noopener" title="Quercus rotundifolia en Wikipedia (se abre en otra pestaña)">Encinar</a>, <a class="wk" href="https://es.wikipedia.org/wiki/Quercus_faginea" target="_blank" rel="noopener" title="Quercus faginea en Wikipedia (se abre en otra pestaña)">quejigar</a> y frondosas</td><td>449</td><td>111</td><td>50.000</td></tr><tr><td><a class="wk" href="https://es.wikipedia.org/wiki/Ceratonia_siliqua" target="_blank" rel="noopener" title="Ceratonia siliqua en Wikipedia (se abre en otra pestaña)">Algarrobal</a> / <a class="wk" href="https://es.wikipedia.org/wiki/Olea_europaea_var._sylvestris" target="_blank" rel="noopener" title="Olea europaea var. sylvestris en Wikipedia (se abre en otra pestaña)">acebuchal</a></td><td>361</td><td>12</td><td>4000</td></tr>
+    </tbody><tfoot><tr><td>Total</td><td></td><td></td><td>2.180.000</td></tr></tfoot></table>
+    <p class="muted">Árboles con tronco de al menos 7,5 cm de diámetro, según 51 parcelas del Inventario Forestal Nacional
+    (IFN3, medidas en 2006) que caen dentro del área quemada. De ellos, unos 1,4 M pinos habrían muerto (no rebrotan)
+    y unas 87 mil frondosas; el resto de frondosas (0,4 M) debería rebrotar.
+    No incluye árboles jóvenes ni dispersos en el matorral. Ver método en Fuentes.</p>
+    
+    <h2>Comparación con el CEAM</h2><table><thead><tr><th>Dato</th><th>CEAM</th><th>Esta app</th></tr></thead><tbody>
+        <tr><td>Superficie quemada<br><small class="muted">Nosotros usamos lo que se ve quemado desde satélite (Copernicus); el CEAM, el perímetro.</small></td><td>9600 ha</td><td>7353 ha</td></tr><tr><td>Dentro del Parque Natural</td><td>43 %</td><td>36 %</td></tr><tr><td>Parte del parque quemada</td><td>12 %</td><td>9 %</td></tr><tr><td>Severidad más alta<br><small class="muted">Umbrales distintos: nuestra clase "alta" (dNBR > 0,66) es más amplia.</small></td><td>16 % "muy alta"</td><td>34 % "alta"</td></tr><tr><td>Pinar<br><small class="muted">Más 15 % de bosque mixto.</small></td><td>40 %</td><td>52 %</td></tr><tr><td>Matorral<br><small class="muted">Cartografías distintas: el Mapa Forestal clasifica como bosque mucho pinar ralo.</small></td><td>30 %</td><td>9 %</td></tr><tr><td>Alcornocal</td><td>10 %</td><td>6 %</td></tr><tr><td>Pérdida de humedad abr → jul<br><small class="muted">NDMI medio 0,15 → 0,08 (4 abr → 3 jul).</small></td><td>-51 %</td><td>-47 %</td></tr><tr><td>Pérdida de verdor abr → jul<br><small class="muted">NDVI medio 0,67 → 0,56; depende mucho de las fechas exactas.</small></td><td>-38 %</td><td>-16 %</td></tr>
+      </tbody></table>
+      <h3>Zonas que cita el CEAM</h3>
+      <table><thead><tr><th>Paraje</th><th>CEAM</th><th>dNBR medio (500 m)</th><th>¿Coincide?</th></tr></thead><tbody><tr><td>Puntal de Nules</td><td>mayor severidad</td><td>0,66</td><td>✓ coincide</td></tr><tr><td>Umbría de Artana</td><td>mayor severidad</td><td>0,75</td><td>✓ coincide</td></tr><tr><td>El Solaig</td><td>mayor severidad</td><td>0,43</td><td>✗ no coincide</td></tr><tr><td>Penyes Aragoneses → Betxí</td><td>menor severidad</td><td>0,48</td><td>✗ no coincide</td></tr><tr><td>Onda – Tales – l'Alcúdia – Aín</td><td>pendiente de evaluar</td><td>0,63</td><td>—</td></tr></tbody></table>
+      <p class="muted">"Coincide" si nuestra severidad media alrededor del paraje es moderada-alta o alta (dNBR ≥ 0,44) donde el CEAM indica mayor severidad,
+      y menor donde indica menor severidad. Algunos parajes son zonas amplias y aquí se representan con un punto del Nomenclátor del IGN.
+      Las cifras del CEAM son provisionales y proceden de su nota de agosto de 2026.</p>
+    <h2>¿De quién es?</h2>
+    <div class="bars"><div class="bar"><div class="lbl"><span class="sw" style="background:#2b83ba"></span><span title="Utilidad pública · Ayuntamiento">Utilidad pública · Ayuntamiento</span></div><div class="val">279 ha</div><div class="track"><div class="fill" style="width:3.94878324844369%;background:#2b83ba"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#7b3294"></span><span title="Utilidad pública · Generalitat">Utilidad pública · Generalitat</span></div><div class="val">4 ha</div><div class="track"><div class="fill" style="width:0.05942275042444822%;background:#7b3294"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#fdae61"></span><span title="Enclavado privado en monte público">Enclavado privado en monte público</span></div><div class="val">2 ha</div><div class="track"><div class="fill" style="width:0.022637238256932656%;background:#fdae61"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#bdbdbd"></span><span title="Sin catalogar (mayoritariamente privado)">Sin catalogar (mayoritariamente privado)</span></div><div class="val">7068 ha</div><div class="track"><div class="fill" style="width:100%;background:#bdbdbd"></div></div></div></div>
+    <h2>¿Es posible recuperarlo?</h2>
+    <div class="bars"><div class="bar"><div class="lbl"><span class="sw" style="background:#d73027"></span><span title="Baja (<45)">Baja (<45)</span></div><div class="val">4106 ha</div><div class="track"><div class="fill" style="width:100%;background:#d73027"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#fee08b"></span><span title="Media (45–70)">Media (45–70)</span></div><div class="val">2232 ha</div><div class="track"><div class="fill" style="width:54.36190940087676%;background:#fee08b"></div></div></div><div class="bar"><div class="lbl"><span class="sw" style="background:#1a9850"></span><span title="Alta (≥70)">Alta (≥70)</span></div><div class="val">500 ha</div><div class="track"><div class="fill" style="width:12.165124208475401%;background:#1a9850"></div></div></div></div>
+    <p class="muted">Viabilidad de llegar a la vegetación potencial en ~30 años, combinando severidad, capacidad de rebrote
+    de lo que había, incendios previos, pendiente y el recubrimiento ya visible por satélite. Pulsa cualquier punto del mapa para ver su ficha.</p>
+  <!-- /prerender:summary --></section>
     <section class="tab" id="tab-capas"></section>
     <section class="tab" id="tab-plan"></section>
     <section class="tab" id="tab-como"></section>
@@ -67,11 +147,59 @@
     </div>
     <div id="swipe"><div class="handle" aria-label="Arrastra para comparar">⟷</div></div>
 
-    <div id="legend" class="floating"></div>
+    <div id="legend" class="floating"><div class="skel skel-legend" aria-hidden="true"><i class="skel-line w60"></i><i class="skel-line"></i><i class="skel-line w80"></i><i class="skel-line w70"></i></div></div>
     <div id="info" class="floating hidden"></div>
+
+    <div id="loading">
+      <div class="ld-card">
+        <p class="ld-msg" role="status">Cargando datos del incendio…</p>
+        <div class="ld-bar ind" role="progressbar" aria-label="Progreso de la carga"><span></span></div>
+        <p class="ld-detail" aria-hidden="true"></p>
+        <button type="button" class="cta-btn ld-retry" hidden>Reintentar</button>
+      </div>
+    </div>
   </main>
 
+  <script>
+    // Pantalla de carga: app.js informa del progreso (update: ficheros recibidos y bytes de la rejilla); al terminar de
+    // ejecutarse se quitan el velo y los esqueletos (.skel); si falla algo (datos o código), aviso y «Reintentar».
+    window.fenixLoading = (function () {
+      var box = document.getElementById('loading'), msg = box.querySelector('.ld-msg'), bar = box.querySelector('.ld-bar'),
+        fill = bar.firstElementChild, det = box.querySelector('.ld-detail'), btn = box.querySelector('.ld-retry');
+      var mb = function (b) { return (b / 1048576).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 }); };
+      btn.onclick = function () { location.reload(); };
+      return {
+        update: function (p) {
+          if (p.done >= p.total) {
+            msg.textContent = 'Preparando el mapa…'; det.textContent = ''; bar.classList.remove('ind'); fill.style.width = '100%'; return;
+          }
+          det.textContent = p.done + ' de ' + p.total + ' capas' + (p.size ? ' · ' + mb(p.loaded) + ' de ' + mb(p.size) + ' MB' : '');
+          if (p.size) {
+            var pct = Math.round(90 * p.loaded / p.size + 10 * p.done / p.total);
+            bar.classList.remove('ind'); fill.style.width = pct + '%'; bar.setAttribute('aria-valuenow', pct);
+          }
+        },
+        done: function () {
+          document.body.classList.remove('is-loading');
+          box.classList.add('ld-out');
+          setTimeout(function () { box.hidden = true; }, 300);
+          document.querySelectorAll('.skel').forEach(function (el) { el.remove(); });
+          document.querySelectorAll('[aria-busy]').forEach(function (el) { el.removeAttribute('aria-busy'); });
+        },
+        fail: function (e) {
+          console.error(e);
+          document.body.classList.remove('is-loading');
+          document.body.classList.add('load-failed');
+          msg.textContent = 'No se pudieron cargar los datos.';
+          det.textContent = navigator.onLine === false ? 'Sin conexión a internet.' : 'Comprueba la conexión y vuelve a intentarlo.';
+          det.removeAttribute('aria-hidden');
+          bar.hidden = true; btn.hidden = false; btn.focus();
+        },
+      };
+    })();
+  </script>
+
   <script src="vendor/leaflet/leaflet.js"></script>
-  <script type="module">import(`./app.js?v=${Date.now()}`);</script>
+  <script type="module">import(`./app.js?v=${window.FENIX_V}`).then(fenixLoading.done, fenixLoading.fail);</script>
 </body>
 </html>

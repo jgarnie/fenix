@@ -2,7 +2,7 @@
   "manifest_version": "0.2",
   "name": "fenix",
   "display_name": "Fénix · incendios forestales",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Datos de incendios forestales en España: área quemada, severidad, vegetación, monte público, sustrato, pendiente y erosión, incendios previos y plan de restauración.",
   "long_description": "Conecta tu asistente con los mapas de **Fénix** (https://jgarnie.github.io/fenix/): incendios de Espadà (2026), Bejís (2022), valle del Tiétar (2026) y Villanueva de Viver – Alto Mijares (2023).\n\nPuedes preguntar qué incendios hay, pedir el resumen o el plan de restauración de uno, buscar un municipio o consultar unas coordenadas concretas: si ardió y con qué severidad, qué vegetación había, si es monte público, el sustrato, qué bosque debería haber y qué actuación se propone.\n\nLos datos salen de fuentes abiertas (Copernicus, Sentinel-2, Mapa Forestal de España, catálogos de montes, IGME, MITECO) y se descargan de la web pública de Fénix; no se envía ningún dato tuyo.\n\n**Proyecto divulgativo e independiente, no es una fuente oficial.** Creado por Joaquín García Nieto.",
   "author": {
