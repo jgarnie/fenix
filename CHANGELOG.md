@@ -16,6 +16,9 @@ Las cifras de cada versión pueden cambiar en la siguiente si se corrige un dato
 
 ### Añadido
 - Capa «Tipo de suelo (roca madre)» y mapa geológico original del IGME en el comparador.
+- Enlaces a Wikipedia en español de cada tipo de vegetación y especie: leyendas de vegetación antes del incendio y de la
+  vegetación que debería haber, especies de cada serie (leyenda, ficha del punto y pestaña Cómo) y tabla de árboles quemados.
+  Tabla única en `app.js` (`WIKI_ART`, `WIKI_VEG`); se abren en otra pestaña y no despliegan la fila de la leyenda.
 
 ### Cambiado
 - Terminología: «rebrote observado» pasa a «recubrimiento observado» y el criterio del CEAM se describe como recubrimiento

@@ -227,6 +227,92 @@ const C = {
   ceam: { 1: '#d73027', 2: '#fee08b', 3: '#1a9850' },
 };
 
+// ------------------------------------------------------------------ enlaces a Wikipedia (tabla única para todos los incendios)
+// Artículo de es.wikipedia.org de cada especie (clave = nombre científico, se muestra en cursiva) o de un tema general (clave en
+// minúscula). Comprobados en nov. 2026: existen y no son páginas de desambiguación. Se usa la URL del nombre científico aunque
+// redirija bien (Quercus rotundifolia → Quercus ilex, Rubia longifolia → Rubia peregrina, Olea europaea var. sylvestris →
+// Olea oleaster, Juniperus hemisphaerica → J. communis subsp. hemisphaerica). Excepción: «Juniperus alpina» redirige a la sabina
+// rastrera (J. sabina), que no es; el enebro rastrero es J. communis subsp. alpina, sin artículo propio → Juniperus communis.
+// Sin artículo en es.wikipedia, se quedan sin enlace: Teline patens, Rhamnus infectoria, Satureja gracilis, Artemisia assoana,
+// Festuca asperifolia, Juniperus lagunae, Cytisus bourgaei, Lavandula sampaioana, Milium vernale, Festuca iberica,
+// Avenella iberica, Viola willkommii y Carex distachya (su URL redirige a otra especie, Carex atrata).
+const WIKI = 'https://es.wikipedia.org/wiki/';
+const WIKI_ART = {
+  'Quercus suber': 'Quercus_suber', 'Quercus rotundifolia': 'Quercus_rotundifolia', 'Quercus faginea': 'Quercus_faginea',
+  'Quercus pyrenaica': 'Quercus_pyrenaica', 'Quercus coccifera': 'Quercus_coccifera',
+  'Pinus pinaster': 'Pinus_pinaster', 'Pinus halepensis': 'Pinus_halepensis', 'Pinus nigra': 'Pinus_nigra',
+  'Pinus sylvestris': 'Pinus_sylvestris', 'Pinus pinea': 'Pinus_pinea',
+  'Ceratonia siliqua': 'Ceratonia_siliqua', 'Olea europaea var. sylvestris': 'Olea_europaea_var._sylvestris',
+  Juniperus: 'Juniperus', 'Juniperus thurifera': 'Juniperus_thurifera', 'Juniperus hemisphaerica': 'Juniperus_hemisphaerica',
+  'Juniperus oxycedrus': 'Juniperus_oxycedrus', 'J. oxycedrus': 'Juniperus_oxycedrus', 'Juniperus alpina': 'Juniperus_communis',
+  'Asplenium onopteris': 'Asplenium_onopteris', 'Calicotome spinosa': 'Calicotome_spinosa', 'Rubia longifolia': 'Rubia_longifolia',
+  'Pistacia lentiscus': 'Pistacia_lentiscus', 'Erica multiflora': 'Erica_multiflora', 'Hedera helix': 'Hedera_helix',
+  'Genista hispanica': 'Genista_hispanica', 'Rhamnus lycioides': 'Rhamnus_lycioides', 'Lavandula pedunculata': 'Lavandula_pedunculata',
+  'Retama sphaerocarpa': 'Retama_sphaerocarpa', 'Pyrus bourgaeana': 'Pyrus_bourgaeana', 'Luzula forsteri': 'Luzula_forsteri',
+  'Cistus laurifolius': 'Cistus_laurifolius', 'Cytisus oromediterraneus': 'Cytisus_oromediterraneus',
+  'Echinospartum barnadesii': 'Echinospartum_barnadesii', 'Arbutus unedo': 'Arbutus_unedo', 'Viburnum tinus': 'Viburnum_tinus',
+  'Bupleurum falcatum': 'Bupleurum_falcatum', 'Acer opalus subsp. granatense': 'Acer_opalus_subsp._granatense',
+  'Amelanchier ovalis': 'Amelanchier_ovalis',
+  'bosque mixto': 'Bosque_mixto', 'bosque de ribera': 'Bosque_en_galería', matorral: 'Matorral',
+};
+// clases de vegetación (etiquetas de meta.legends.veg y POT_INFO.corto) → especie principal (se enlaza la etiqueta entera) o
+// [[parte de la etiqueta que se enlaza, especie], …] cuando la clase nombra varias. Sin entrada (pastizal-matorral, otros
+// arbolados, usos no forestales): sin enlace.
+const WIKI_VEG = {
+  Alcornocal: 'Quercus suber',
+  'Pinar de rodeno (P. pinaster)': 'Pinus pinaster',
+  'Pinar de pino resinero (P. pinaster)': 'Pinus pinaster',
+  'Pinar de pino carrasco': 'Pinus halepensis',
+  'Bosque mixto pino + frondosas': 'bosque mixto',
+  'Encinar, quejigar y frondosas': [['Encinar', 'Quercus rotundifolia'], ['quejigar', 'Quercus faginea']],
+  'Encinar y otras frondosas': [['Encinar', 'Quercus rotundifolia']],
+  'Algarrobal / acebuchal': [['Algarrobal', 'Ceratonia siliqua'], ['acebuchal', 'Olea europaea var. sylvestris']],
+  'Bosque de ribera': 'bosque de ribera',
+  Matorral: 'matorral',
+  'Pinar de montaña (P. nigra, P. sylvestris)': [['P. nigra', 'Pinus nigra'], ['P. sylvestris', 'Pinus sylvestris']],
+  'Sabinar / enebral': 'Juniperus',
+  Enebral: 'Juniperus oxycedrus',
+  'Pinar de pino piñonero (P. pinea)': 'Pinus pinea',
+  'Melojar (Quercus pyrenaica)': 'Quercus pyrenaica',
+  'Mezcla de pinos (resinero y piñonero)': [['resinero', 'Pinus pinaster'], ['piñonero', 'Pinus pinea']],
+  'Carrascal termomediterráneo': 'Quercus rotundifolia',
+  'Carrascal mesomediterráneo': 'Quercus rotundifolia',
+  'Carrascal supramediterráneo con sabina albar': [['Carrascal supramediterráneo', 'Quercus rotundifolia'], ['sabina albar', 'Juniperus thurifera']],
+  'Sabinar albar': 'Juniperus thurifera',
+  'Vegetación de ribera': 'bosque de ribera',
+  'Coscojar semiárido': 'Quercus coccifera',
+  'Encinar silicícola guadarrámico': 'Quercus rotundifolia',
+  'Encinar silicícola luso-extremadurense': 'Quercus rotundifolia',
+  Melojar: 'Quercus pyrenaica',
+  'Melojar mesomediterráneo': 'Quercus pyrenaica',
+  'Piornal de alta montaña': 'Cytisus oromediterraneus',
+  'Enebral rastrero y piornal': [['Enebral rastrero', 'Juniperus alpina'], ['piornal', 'Cytisus oromediterraneus']],
+  Quejigar: 'Quercus faginea',
+};
+const wikiParts = (lbl) => { const w = WIKI_VEG[lbl]; return !w ? [] : typeof w === 'string' ? [[lbl, w]] : w; };
+const wikiName = (key) => (key[0] === key[0].toUpperCase() ? `<i>${key}</i>` : key[0].toUpperCase() + key.slice(1));
+const wikiTitle = (key) => `${key[0].toUpperCase() + key.slice(1)} en Wikipedia (se abre en otra pestaña)`;
+// enlace a Wikipedia; texto vacío = solo el icono ↗ (con área táctil de 24 px)
+function wikiLink(key, text) {
+  return `<a class="wk${text ? '' : ' wk-ico'}" href="${WIKI}${encodeURI(WIKI_ART[key])}" target="_blank" rel="noopener" `
+    + `${text ? `title="${wikiTitle(key)}"` : `aria-label="${wikiTitle(key)}" title="${wikiTitle(key)}"`}>${text || '↗'}</a>`;
+}
+// etiqueta de una clase con sus partes enlazadas («Algarrobal / acebuchal» → dos enlaces)
+function wikiLabel(lbl) {
+  const parts = wikiParts(lbl).map(([sub, key]) => [lbl.indexOf(sub), sub, key]).filter(([i]) => i >= 0).sort((a, b) => a[0] - b[0]);
+  let out = '', pos = 0;
+  for (const [i, sub, key] of parts) { if (i < pos) continue; out += lbl.slice(pos, i) + wikiLink(key, sub); pos = i + sub.length; }
+  return out + lbl.slice(pos);
+}
+// icono ↗ a la especie principal (para filas en las que el nombre ya es un botón); hueco del mismo ancho si no hay
+const wikiIcon = (lbl) => { const p = wikiParts(lbl)[0]; return p ? wikiLink(p[1]) : '<span class="wk-ico" aria-hidden="true"></span>'; };
+// lista de las especies de una clase con su nombre científico («Quercus suber↗ · Quercus faginea↗»)
+const wikiNames = (lbl) => wikiParts(lbl).map(([, key]) => wikiLink(key, wikiName(key))).join(' · ');
+// especies de las series (POT_INFO.especies): cada nombre científico con artículo, enlazado
+const WIKI_SP_RE = new RegExp(`\\b(${Object.keys(WIKI_ART).filter((k) => k.includes(' ') && k[0] === k[0].toUpperCase())
+  .sort((a, b) => b.length - a.length).map((k) => k.replace(/[.]/g, '\\.')).join('|')})(?![\\w-])`, 'g');
+const wikiSpecies = (s) => s.replace(WIKI_SP_RE, (m) => wikiLink(m, m));
+
 // ------------------------------------------------------------------ temas (capas raster)
 const val = (k, i) => G[k][i];
 const ndviDiff = (i) => (G.ndvi_n[i] - G.ndvi_a[i]) / 100;
@@ -236,7 +322,7 @@ const THEMES = {
   owner: { name: '¿Es monte público?', desc: F.ownerDesc || 'Catálogo de montes de utilidad pública (GVA)', inside: false,
     color: (i) => (val('owner', i) ? C.owner[val('owner', i)] : null), legend: () => cats(C.owner, leg.owner, [1, 2, 3, 4]) },
   veg: { name: 'Vegetación antes del incendio', desc: 'Mapa Forestal de España 1:50.000', inside: false,
-    color: (i) => C.veg[val('veg', i)], legend: () => cats(C.veg, leg.veg, used('veg')) },
+    color: (i) => C.veg[val('veg', i)], legend: () => cats(C.veg, Object.fromEntries(Object.entries(leg.veg).map(([k, v]) => [k, wikiLabel(v)])), used('veg')) },
   pot: { name: 'Vegetación que debería haber', desc: 'Mapa de Series de Vegetación de España (MITECO)', inside: false,
     color: (i) => C.pot[val('pot', i)], legend: () => potLegend() },
   sub: { name: 'Tipo de suelo (roca madre)', desc: 'Mapa geológico GEODE 1:50.000 (IGME), simplificado', inside: false,
@@ -281,7 +367,7 @@ function ramp(t, stops) {
   return a.map((v, j) => Math.round(v + (b[j] - v) * f));
 }
 function cats(colors, labels, keys) {
-  return (keys || Object.keys(colors)).map((k) => `<div class="it"><span class="sw" style="background:${colors[k]}"></span>${labels[k]}</div>`).join('');
+  return (keys || Object.keys(colors)).map((k) => `<div class="it"><span class="sw" style="background:${colors[k]}"></span><span>${labels[k]}</span></div>`).join('');
 }
 // superficie de cada serie potencial dentro del área quemada (stats.potential, por etiqueta de la leyenda)
 const potHa = (k) => S.potential?.[leg.pot[k]] || 0;
@@ -292,12 +378,13 @@ function potLegend() {
     const det = [
       p.codigo ? `<p><b>Serie ${p.codigo}</b> · ${p.serie}</p>` : `<p>${p.serie || ''}</p>`,
       p.piso ? `<p>${p.piso}</p>` : '',
-      p.especies ? `<p><span class="muted">Especies que la definen${p.especiesNota ? ` (${p.especiesNota})` : ''}:</span> <span class="species">${p.especies}</span></p>` : '',
+      p.especies ? `<p><span class="muted">Especies que la definen${p.especiesNota ? ` (${p.especiesNota})` : ''}:</span> <span class="species">${wikiSpecies(p.especies)}</span></p>` : '',
     ].join('');
-    return `<div class="pot-it"><button type="button" class="pot-tg" aria-expanded="false" aria-controls="potd-${k}">
+    // el enlace a Wikipedia va fuera del botón (no se puede anidar un enlace en un botón) y no despliega la fila
+    return `<div class="pot-it"><div class="pot-row"><button type="button" class="pot-tg" aria-expanded="false" aria-controls="potd-${k}">
       <span class="sw" style="background:${C.pot[k]}"></span><span class="pot-name">${p.corto || leg.pot[k]}</span>
       <span class="pot-ha">${potHa(k) ? ha(potHa(k)) : ''}</span>
-      <svg class="pot-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <svg class="pot-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>${wikiIcon(p.corto)}</div>
       <div class="pot-det" id="potd-${k}" hidden><div>${det}</div></div></div>`;
   }).join('') + '<small class="muted pot-hint">Pulsa una serie para ver sus especies. Superficie dentro del área quemada.</small>';
 }
@@ -678,7 +765,7 @@ function showInfo(i, ll, byKeyboard = false) {
     ['Estado', inside ? `Dentro del área quemada · ${pill(C.sev[s] || '#999', 'Severidad ' + (C.sevLbl[s] || 's/d').toLowerCase())}` : `Fuera del área quemada (${F.ems})`],
     ['dNBR', noImg ? 'sin datos (fuera de las imágenes de satélite)' : `${fmt((G.dnbr[i] - 100) / 100, 2)}`],
     ['NDVI', noImg ? 'sin datos' : `${nd('ndvi_b')} antes → ${nd('ndvi_a')} después → ${nd('ndvi_n')} ahora`],
-    ['Vegetación antes', v ? pill(C.veg[v], leg.veg[v]) : 's/d'],
+    ['Vegetación antes', v ? `${pill(C.veg[v], leg.veg[v])}${wikiParts(leg.veg[v]).length ? `<br><small>${wikiNames(leg.veg[v])}</small>` : ''}` : 's/d'],
     ['Propiedad', o ? `${pill(C.owner[o], leg.owner[o])}${monte ? `<br><small>${[String(monte.properties.denominacion || '').trim(), String(monte.properties.num_up || '').trim() && `nº ${String(monte.properties.num_up).trim()}`, monte.properties.municipio].filter(Boolean).join(' · ')}</small>` : ''}` : 'No catalogado como monte público (probablemente privado)'],
     ['Municipio', G.mun[i] ? meta.municipios[G.mun[i] - 1] : 's/d'],
     ...(HAS_PN ? [[PARK_SHORT, G.pn[i] ? `Sí · ${F.park}` : 'No']] : []),
@@ -691,8 +778,8 @@ function showInfo(i, ll, byKeyboard = false) {
   let html = `<button type="button" class="close" aria-label="Cerrar la ficha del punto">×</button><h3 id="info-title" tabindex="-1">${inside ? 'Punto afectado' : 'Punto consultado'}</h3><small>${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)}</small>`;
   html += `<dl>${rows.map(([k, x]) => `<dt>${k}</dt><dd>${x}</dd>`).join('')}</dl>`;
   if (p) {
-    html += `<div class="act"><b>Debería haber:</b> ${pill(C.pot[p], pi.corto)}<br><small>${pi.codigo ? `Serie ${pi.codigo}: ` : ''}${pi.serie}</small>
-      ${pi.especies ? `<p><b>Especies que la definen</b>${pi.especiesNota ? ` (${pi.especiesNota})` : ''}: <span class="species">${pi.especies}</span></p>` : ''}
+    html += `<div class="act"><b>Debería haber:</b> ${pill(C.pot[p], pi.corto)}${wikiParts(pi.corto).length ? ` <small>${wikiNames(pi.corto)}</small>` : ''}<br><small>${pi.codigo ? `Serie ${pi.codigo}: ` : ''}${pi.serie}</small>
+      ${pi.especies ? `<p><b>Especies que la definen</b>${pi.especiesNota ? ` (${pi.especiesNota})` : ''}: <span class="species">${wikiSpecies(pi.especies)}</span></p>` : ''}
       <small class="muted">Mapa de Series de Vegetación (MITECO); especies según la memoria de 2011. Ver Fuentes.</small></div>`;
   }
   if (inside && FOREST(v)) {
@@ -765,7 +852,10 @@ $('.skip-link').addEventListener('click', (e) => { e.preventDefault(); $('.tabs 
   lg.setAttribute('role', 'region');
   lg.setAttribute('aria-label', 'Leyenda de la capa');
   lg.tabIndex = 0;
-  lg.addEventListener('click', (e) => { const b = e.target.closest('.pot-tg'); if (b) togglePotRow(b); });
+  lg.addEventListener('click', (e) => {
+    if (e.target.closest('a.wk')) { e.stopPropagation(); return; } // enlace a Wikipedia: no despliega ni filtra nada
+    const b = e.target.closest('.pot-tg'); if (b) togglePotRow(b);
+  });
   L.DomEvent.disableClickPropagation(lg);
   L.DomEvent.disableScrollPropagation(lg);
 }
@@ -873,7 +963,7 @@ function recoveryTable() {
     <p class="muted">${F.munNota || 'Superficie vista quemada por satélite; las cifras oficiales por municipio suelen ser mayores porque usan el perímetro exterior.'}</p>
     ${T ? `<h2>¿Cuántos árboles ardieron?</h2>
     <table><thead><tr><th>Tipo de bosque</th><th>ha</th><th>árboles/ha</th><th>árboles</th></tr></thead><tbody>
-      ${Object.entries(T.por_clase).filter(([, c]) => c.arboles > 0).map(([k, c]) => `<tr><td>${k}</td><td>${fmt(c.ha)}</td><td>${fmt(c.pies_ha)}</td><td>${fmt(c.arboles)}</td></tr>`).join('')}
+      ${Object.entries(T.por_clase).filter(([, c]) => c.arboles > 0).map(([k, c]) => `<tr><td>${wikiLabel(k)}</td><td>${fmt(c.ha)}</td><td>${fmt(c.pies_ha)}</td><td>${fmt(c.arboles)}</td></tr>`).join('')}
     </tbody><tfoot><tr><td>Total</td><td></td><td></td><td>${fmt(T.total)}</td></tr></tfoot></table>
     <p class="muted">Árboles con tronco de al menos 7,5 cm de diámetro, según ${T.parcelas_dentro} parcelas del Inventario Forestal Nacional
     (IFN3, medidas en 2006) que caen dentro del área quemada. De ellos, unos ${mill(T.muertos_coniferas)} pinos habrían muerto (no rebrotan)
@@ -1213,9 +1303,9 @@ $('#tab-como').addEventListener('click', (e) => {
     <table class="series-table">
       <thead><tr><th scope="col">Serie</th><th scope="col" class="num">Superficie</th><th scope="col">Especies que la definen</th></tr></thead>
       <tbody>${used('pot').filter((k) => k !== 7).map((k) => { const p = POT_INFO[k]; return `<tr>
-        <td><span class="sname"><span class="sw" style="background:${C.pot[k]}"></span><span>${p.corto}${p.codigo ? ` · ${p.codigo}` : ''}<small>${p.piso || p.serie}</small></span></span></td>
+        <td><span class="sname"><span class="sw" style="background:${C.pot[k]}"></span><span>${wikiLabel(p.corto)}${p.codigo ? ` · ${p.codigo}` : ''}<small>${p.piso || p.serie}</small></span></span></td>
         <td class="num">${potHa(k) ? ha(potHa(k)) : '—'}</td>
-        <td class="spp">${p.especies ? `<span class="species">${p.especies}</span>` : '<span class="muted">—</span>'}</td></tr>`; }).join('')}</tbody>
+        <td class="spp">${p.especies ? `<span class="species">${wikiSpecies(p.especies)}</span>` : '<span class="muted">—</span>'}</td></tr>`; }).join('')}</tbody>
     </table>
     ${used('pot').some((k) => POT_INFO[k]?.revision) ? `<details><summary>Nombres oficiales y notas de la revisión de 2011</summary><ul>
       ${used('pot').filter((k) => k !== 7).map((k) => { const p = POT_INFO[k]; return `<li><b>${p.corto}</b> (serie ${p.codigo}): ${p.serie}.${p.revision ? ` <span class="muted">${p.revision}</span>` : ''}${p.especiesNota ? ` <span class="muted">Especies: ${p.especiesNota}.</span>` : ''}</li>`; }).join('')}

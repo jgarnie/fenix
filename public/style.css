@@ -220,6 +220,21 @@ select, input[type=number] {
 #legend .pot-det > div { overflow: hidden; padding: 0 6px 0 24px; }
 #legend .pot-det p { margin: 2px 0 6px; line-height: 1.4; }
 #legend .pot-hint { display: block; margin-top: 6px; line-height: 1.35; }
+/* fila de la serie: botón que despliega + enlace ↗ a Wikipedia (hermano del botón, no lo despliega) */
+#legend .pot-row { display: flex; align-items: center; }
+#legend .pot-row .pot-tg { flex: 1 1 0; min-width: 0; }
+/* enlaces a Wikipedia de especies y tipos de vegetación: discretos, subrayado punteado y ↗ pequeño */
+a.wk { color: inherit; text-decoration: underline dotted; text-decoration-color: var(--control); text-underline-offset: 2px; }
+a.wk::after { content: "↗"; content: "↗" / ""; margin-left: 1px; font-size: .8em; font-style: normal; color: var(--muted); }
+a.wk:hover { color: var(--accent); text-decoration-color: currentColor; }
+a.wk:hover::after { color: var(--accent); }
+a.wk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 2px; }
+/* solo el icono (filas cuyo nombre ya es un botón): área táctil de 24 px (WCAG 2.5.8) */
+.wk-ico { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px;
+  border-radius: 6px; font-size: 12px; line-height: 1; }
+a.wk.wk-ico { color: var(--muted); text-decoration: none; }
+a.wk.wk-ico::after { content: none; }
+a.wk.wk-ico:hover { color: var(--accent); background: var(--accent-soft); }
 /* tabla de series de vegetación (pestaña Cómo) */
 .series-table th, .series-table td { text-align: left; }
 .series-table td.num, .series-table th.num { text-align: right; white-space: nowrap; }
