@@ -14,6 +14,24 @@ Las cifras de cada versión pueden cambiar en la siguiente si se corrige un dato
 
 ## [Unreleased]
 
+### Añadido
+- «Dónde recoger semilla» también en Bejís (2022) y Villanueva de Viver – Alto Mijares (2023): `api/bejis.semillas.json`,
+  `api/villanueva-de-viver.semillas.json` y campo `semilla` en sus `prioridades.json` (ficha del punto, capa y MCP). El radio de
+  20 km entra en Teruel: allí se usan el MFE50 del MITECO, los montes públicos de IDEAragon, los ENP del MITECO y los municipios
+  del IGN (`build_seed.py` comprueba con el IGN qué provincias toca y se para si falta alguna). En estos dos incendios también se
+  descartan los rodales que ardieron después (p. ej. Villanueva de Viver 2023 en el radio de Bejís).
+
+### Cambiado
+- «Ver en el mapa» (dónde recoger semilla) muestra solo ese rodal, resaltado y con su ficha, sin encender la capa entera; un aviso
+  flotante arriba del mapa («Fuente de semilla: …» o «Fuentes de semilla») con ✕ lo quita. Escape o cerrar la ficha del punto
+  también quitan el rodal. La casilla de «Límites» pasa a llamarse «Fuentes de semilla (rodales sin quemar)».
+
+### Corregido
+- `build_seed.py`: la altitud de los rodales salía 0 m fuera de la primera tesela del Copernicus DEM (en Espadà, 265 de 895
+  rodales, al norte de los 40° N). Ahora cada tesela rellena su parte. En Espadà no cambia ninguna fuente de semilla de las zonas
+  prioritarias; sí la altitud de esos rodales en `api/espada.semillas.json`, y con ella el rodal que la ficha del punto elige en
+  algunos puntos del norte del radio.
+
 ## [0.3.0] – 2026-11-28
 
 ### Añadido

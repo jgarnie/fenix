@@ -33,7 +33,9 @@ Publicado en https://jgarnie.github.io/fenix/ (GitHub Pages desde `public/`, ver
   `zonas_prioritarias` y `/api/incendios/{slug}/prioridades`. Se versiona con `public/api/`.
 - `scripts/build_seed.py`: «dónde recoger semilla» → `public/api/<slug>.semillas.json` (rodales no quemados del MFE por especie, hasta
   20 km del perímetro, con sustrato IGME y altitud) y campo `semilla` en cada zona de `<slug>.prioridades.json`. **Ejecutar después de
-  `build_priority.py`** (este lo sobrescribe). Solo Espadà (`SEED_FIRES`; en app.js `SEED_SLUG`). Se versiona con `public/api/`.
+  `build_priority.py`** (este lo sobrescribe). Espadà, Bejís y Villanueva de Viver (`SEED_FIRES`; en app.js `SEED_SLUG`). Fuera de la
+  Comunitat Valenciana (`otras` en `SEED_FIRES`): MFE50 del MITECO de la provincia (códigos IFN → `IFN_SP`), montes de IDEAragon, ENP
+  del MITECO y municipios del IGN; el script se para si el radio toca una provincia sin fuente. Se versiona con `public/api/`.
 - `scripts/build_cube.py`: tabla de superficies → `public/api/<slug>.superficies.json` (píxeles dentro del área quemada contados por
   combinación de municipio, severidad, propiedad, vegetación, sustrato, serie potencial, actuación, erosión, espacio protegido, año del
   incendio anterior y cobertura CEAM; 2.000–9.000 filas, ≤ 230 KB). La usa la herramienta `consultar_superficies` y

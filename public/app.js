@@ -761,6 +761,7 @@ function closeInfo() {
   el.classList.add('hidden');
   document.body.classList.remove('info-open');
   if (marker) { map.removeLayer(marker); marker = null; }
+  if (typeof seedClearSingle === 'function') seedClearSingle();   // «Ver en el mapa» (dónde recoger semilla)
   if (back) map.getContainer().focus();
 }
 function queryPoint(ll, byKeyboard = false) {
@@ -1508,11 +1509,12 @@ renderTheme();
 // ------------------------------------------------------------------ dónde recoger semilla (fuente local más cercana)
 // Rodales no quemados del Mapa Forestal por especie, calculados por scripts/build_seed.py → api/<slug>.semillas.json.
 // Solo los incendios de SEED_SLUG (carpeta de fenix-data → slug de la API); para añadir otro, generar su fichero y añadirlo aquí.
-// Añade una capa (casilla en «Límites») y una sección en la ficha del punto, sin tocar el resto del visor.
-const SEED_SLUG = { vallduixo: 'espada' };
+// Añade una capa (casilla en «Límites»), una sección en la ficha del punto y un aviso flotante sobre el mapa («chip») mientras
+// se ve la capa entera o un solo rodal («Ver en el mapa»), sin tocar el resto del visor.
+const SEED_SLUG = { vallduixo: 'espada', bejis: 'bejis', 'villanueva-de-viver': 'villanueva-de-viver' };
 const SEED_COLOR = { suber: '#d95f02', rotundifolia: '#00582a', faginea: '#4d9221', pyrenaica: '#8c6d31', ceratonia: '#b8860b',
   olea: '#6b8e23', thurifera: '#9c8c4a', pinaster: '#1b9e77', halepensis: '#66a61e' };
-const seed = { data: null, layer: null, byId: new Map() };
+const seed = { data: null, layer: null, byId: new Map(), single: null, chip: null };
 if (SEED_SLUG[F.dataDir]) {
   fetch(new URL(`api/${SEED_SLUG[F.dataDir]}.semillas.json`, import.meta.url))
     .then((r) => (r.ok ? r.json() : null))
@@ -1544,11 +1546,29 @@ function seedInit(d) {
   vecOn.semillas = false;
   const anchor = document.querySelector('[data-v="incendios"]')?.closest('label');
   if (anchor) {
-    anchor.insertAdjacentHTML('afterend', `<label><input type="checkbox" data-v="semillas" id="seed-chk"> Rodales para recoger semilla (no quemados) <span class="sw" style="background:${SEED_COLOR.suber}"></span></label>
-      <small class="muted seed-key">${['suber', 'rotundifolia', 'faginea', 'ceratonia', 'olea', 'pinaster', 'halepensis'].filter((k) => d.rodales.features.some((f) => f.properties.especies[0] === k || f.properties.dominante[0] === k))
+    anchor.insertAdjacentHTML('afterend', `<label><input type="checkbox" data-v="semillas" id="seed-chk"> Fuentes de semilla (rodales sin quemar) <span class="sw" style="background:${SEED_COLOR.suber}"></span></label>
+      <small class="muted seed-key">${['suber', 'rotundifolia', 'faginea', 'thurifera', 'pyrenaica', 'ceratonia', 'olea', 'pinaster', 'halepensis'].filter((k) => d.especies[k] && d.rodales.features.some((f) => f.properties.especies[0] === k || f.properties.dominante[0] === k))
         .map((k) => `<span class="sw" style="background:${SEED_COLOR[k]}"></span> ${esc(d.especies[k].comun.split(' o ')[0])}`).join(' · ')}. Pulsa un rodal para ver sus datos.</small>`);
-    $('#seed-chk').onchange = (e) => { vecOn.semillas = e.target.checked; syncVec(); };
+    $('#seed-chk').onchange = (e) => { vecOn.semillas = e.target.checked; syncVec(); seedChip(); };
   }
+  // aviso flotante sobre el mapa: qué rodales se ven y ✕ para quitarlos
+  seed.chip = document.createElement('div');
+  seed.chip.className = 'seed-chip';
+  seed.chip.hidden = true;
+  seed.chip.setAttribute('role', 'status');
+  map.getContainer().appendChild(seed.chip);
+  L.DomEvent.disableClickPropagation(seed.chip);
+  L.DomEvent.disableScrollPropagation(seed.chip);
+  seed.chip.addEventListener('click', (e) => {
+    if (!e.target.closest('.seed-chip-x')) return;
+    if (seed.single) seedClearSingle();
+    else if (vecOn.semillas) { vecOn.semillas = false; const chk = $('#seed-chk'); if (chk) chk.checked = false; syncVec(); seedChip(); }
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && seed.single) seedClearSingle(); });
+  // la barra del comparador aparece y desaparece: el aviso se recoloca
+  map.on('resize', () => { if (!seed.chip.hidden) seedChip(); });
+  const cbar = $('#compare-bar');
+  if (cbar) new MutationObserver(() => { if (!seed.chip.hidden) seedChip(); }).observe(cbar, { attributes: true });
   // ficha del punto: se añade la sección cada vez que se rehace la ficha
   const info = $('#info');
   new MutationObserver(() => {
@@ -1612,23 +1632,46 @@ function seedSection(ll) {
   return `<div class="act seed-sec"><b>Dónde recoger semilla</b> <small class="muted">rodal no quemado más cercano de cada especie</small>
     <ul class="seed-list">${rows.join('')}</ul>
     <details class="seed-notes"><summary>Antes de recoger</summary><ul>${seed.data.avisos.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>
-    <small class="muted">Mapa Forestal de España (ICV), sustrato del IGME y altitud del Copernicus DEM. Cálculo propio, no oficial.</small></details></div>`;
+    <small class="muted">${esc(seed.data.fuente || 'Mapa Forestal de España (ICV)')}, sustrato del IGME y altitud del Copernicus DEM. Cálculo propio, no oficial.</small></details></div>`;
 }
+// «Ver en el mapa»: solo ese rodal, resaltado y con su ficha; no enciende la capa entera ni marca su casilla
 function seedFly(id) {
   const l = seed.byId.get(id);
   if (!l) return;
-  vecOn.semillas = true;
-  const chk = $('#seed-chk');
-  if (chk) chk.checked = true;
-  syncVec();
   if (MOBILE.matches) closeInfo();
+  seedClearSingle(true);
+  const f = l.feature;
+  seed.single = L.geoJSON(f, {
+    pane: 'vec',
+    style: () => { const c = SEED_COLOR[f.properties.dominante[0] || f.properties.especies[0]] || '#555'; return { color: c, weight: 4, fillColor: c, fillOpacity: 0.45 }; },
+  }).bindPopup(() => seedPopup(f.properties), { maxWidth: 280 }).addTo(map);
+  seedChip();
   // en escritorio la ficha tapa la derecha del mapa: el rodal se centra en el hueco libre
   const info = $('#info');
   const pr = !MOBILE.matches && !info.classList.contains('hidden') ? info.offsetWidth + 40 : 40;
-  map.flyToBounds(l.getBounds(), { maxZoom: 15, paddingTopLeft: [40, 60], paddingBottomRight: [pr, 40], duration: 0.8 });
-  map.once('moveend', () => {
-    l.setStyle({ weight: 4 });
-    l.openPopup();
-    setTimeout(() => seed.layer.resetStyle(l), 4000);
-  });
+  const one = seed.single;
+  map.flyToBounds(one.getBounds(), { maxZoom: 15, paddingTopLeft: [40, 60], paddingBottomRight: [pr, 40], duration: 0.8 });
+  map.once('moveend', () => { if (seed.single === one) one.openPopup(one.getBounds().getCenter()); });
+}
+function seedClearSingle(quiet) {
+  if (!seed.single) return;
+  map.removeLayer(seed.single);
+  seed.single = null;
+  if (!quiet) seedChip();
+}
+function seedChip() {
+  const c = seed.chip;
+  if (!c) return;
+  let txt = '';
+  if (seed.single) {
+    const p = seed.single.getLayers()[0].feature.properties;
+    const k = p.dominante[0] || p.especies[0];
+    txt = `Fuente de semilla: ${esc(seed.data.especies[k]?.comun.split(' o ')[0] || '')}, ${fmt(p.ha, 1)} ha`;
+  } else if (vecOn.semillas) txt = 'Fuentes de semilla';
+  c.hidden = !txt;
+  // debajo de la barra del comparador (arriba en el centro, en móvil a todo el ancho) si está a la vista
+  const cb = $('#compare-bar'), mr = map.getContainer().getBoundingClientRect();
+  const r = cb && cb.offsetParent ? cb.getBoundingClientRect() : null;
+  c.style.top = r && r.height && r.bottom > mr.top ? `${Math.round(r.bottom - mr.top + 8)}px` : '';
+  c.innerHTML = txt ? `<span>${txt}</span><button type="button" class="seed-chip-x" aria-label="Quitar del mapa" title="Quitar del mapa">✕</button>` : '';
 }

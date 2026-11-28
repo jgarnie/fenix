@@ -291,13 +291,16 @@ export function createFenix({ site = PUBLIC_SITE, data = null, point = 'grid', f
         `   Mapa: ${mapLink(x.mapa)}`];
     }
     // fuente de semilla local más cercana (scripts/build_seed.py): rodal no quemado del Mapa Forestal por especie
-    let conSemilla = false;
+    let conSemilla = false, fuera = false;
+    const ARAGON = /Teruel|Zaragoza|Huesca/;   // rodal en Aragón (MFE del MITECO de esa provincia)
     function semillaLines(x) {
       if (!x.semilla?.length) return [];
       conSemilla = true;
+      if (x.semilla.some((s) => ARAGON.test(s.fuente_mfe || ''))) fuera = true;
       return [`   Dónde recoger semilla (rodal no quemado más cercano del Mapa Forestal): ${x.semilla.map((s) => (s.distancia_km == null
         ? `${s.especie} (${s.nombre_comun}): ${s.aviso}`
         : `${s.especie} (${s.nombre_comun}) a ${fmt(s.distancia_km, 1)} km, en ${s.lat}, ${s.lon}${s.municipio ? ` (${s.municipio})` : ''}, ${fmt(s.ha, 1)} ha, MFE: ${s.mfe}`
+          + `${ARAGON.test(s.fuente_mfe || '') ? ` (${s.fuente_mfe.replace(/^MITECO \((.*)\)$/, '$1')}, Aragón)` : ''}`
           + `${s.isla_no_quemada ? ', isla no quemada dentro del perímetro' : ''}${s.parque_natural ? `, en el ${s.parque_natural}` : ''}`
           + `${s.monte_publico ? `, monte público ${s.monte_publico.nombre || ''}${s.monte_publico.numero ? ` nº ${s.monte_publico.numero}` : ''}` : ', fuera de monte público'}`
           + `${s.estricto ? '' : ` (${s.aviso})`}`)).join(' | ')}.`];
@@ -369,7 +372,7 @@ export function createFenix({ site = PUBLIC_SITE, data = null, point = 'grid', f
     if (conSemilla) {
       L.push('', 'Semilla: el Mapa Forestal es anterior al incendio, compruébalo en campo. Recoger en un Parque Natural necesita autorización; en terreno privado, '
         + 'permiso del propietario. La semilla para repoblar debe ser de procedencia local (región de procedencia, RD 289/2003): consultar al Parque o al '
-        + 'Banc de Llavors Forestals de la Generalitat (CIEF). Las bellotas de alcornoque y carrasca maduran de octubre a enero y hay que sembrarlas pronto.');
+        + 'Banc de Llavors Forestals de la Generalitat (CIEF)' + (fuera ? ' o, en Aragón, al servicio forestal del Gobierno de Aragón' : '') + '. Las bellotas de alcornoque y carrasca maduran de octubre a enero y hay que sembrarlas pronto.');
     }
     L.push('', `${z.nota} Haz una visita de campo antes de actuar: la cobertura y la severidad salen de imágenes de satélite y los mapas de vegetación y suelo son de escala regional.`);
     return L.join('\n') + firma(f);
