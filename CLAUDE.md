@@ -20,6 +20,9 @@ Publicado en https://jgarnie.github.io/fenix/ (GitHub Pages desde `public/`, ver
   incendio de menos de 12 meses → erosión alta; después → erosión alta + cobertura < 30 % CEAM; y un bloque `reincendio`:
   forestal quemado cuyo incendio anterior —capa `last`, año − 1900— fue < 15 años antes, «trampa de inmadurez» del pinar). Lo usa la herramienta MCP
   `zonas_prioritarias` y `/api/incendios/{slug}/prioridades`. Se versiona con `public/api/`.
+- `scripts/build_seed.py`: «dónde recoger semilla» → `public/api/<slug>.semillas.json` (rodales no quemados del MFE por especie, hasta
+  20 km del perímetro, con sustrato IGME y altitud) y campo `semilla` en cada zona de `<slug>.prioridades.json`. **Ejecutar después de
+  `build_priority.py`** (este lo sobrescribe). Solo Espadà (`SEED_FIRES`; en app.js `SEED_SLUG`). Se versiona con `public/api/`.
 - `scripts/build_cube.py`: tabla de superficies → `public/api/<slug>.superficies.json` (píxeles dentro del área quemada contados por
   combinación de municipio, severidad, propiedad, vegetación, sustrato, serie potencial, actuación, erosión, espacio protegido, año del
   incendio anterior y cobertura CEAM; 2.000–9.000 filas, ≤ 230 KB). La usa la herramienta `consultar_superficies` y
@@ -27,7 +30,7 @@ Publicado en https://jgarnie.github.io/fenix/ (GitHub Pages desde `public/`, ver
 - Guías de experto (`mcp/src/guides.js`): prompts MCP `guia_*` y herramienta `guia_experta` (también `/api/guia`). Solo criterios con
   fuente (Fénix, CEAM, Keeley et al. 1999, Castro et al. 2002, RD 289/2003); si cambian los criterios del modelo, actualizarlas.
 - **Orden de regeneración de un incendio**: `build_data.py` → `trees.py` → `node scripts/build_api.mjs` → `build_point.py` →
-  `build_priority.py` → `build_cube.py`. **Publicar** = push a `main` (código, textos, `public/api/`) + `publish_data.sh` (rejillas y teselas) +
+  `build_priority.py` → `build_seed.py` → `build_cube.py`. **Publicar** = push a `main` (código, textos, `public/api/`) + `publish_data.sh` (rejillas y teselas) +
   `npx wrangler deploy` en `mcp/worker` **siempre después de `publish_data.sh`** (aunque no cambie `mcp/src`: así ningún
   isolate mezcla un `meta.json` viejo con teselas nuevas; la caché del núcleo caduca cada 10 min, pero el redespliegue la
   vacía al instante) + release del `.mcpb` con versión nueva si cambia `mcp/src`.

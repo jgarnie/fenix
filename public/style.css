@@ -387,3 +387,12 @@ details ul { padding-left: 18px; margin: 6px 0; }
   #compare-bar .sel-btn.cmp svg { width: 10px; height: 10px; }
   #cmp-toggle { width: 30px; }
 }
+/* ficha del punto: dónde recoger semilla (rodales no quemados del Mapa Forestal) */
+#info .seed-list { margin: 6px 0 4px; padding-left: 18px; }
+#info .seed-list li { margin: 0 0 8px; line-height: 1.35; }
+#info .seed-go { margin-top: 4px; font: inherit; font-size: 12.5px; padding: 4px 10px; min-height: 28px; border-radius: 6px;
+  border: 1px solid var(--control); background: var(--panel); color: var(--ink); cursor: pointer; }
+#info .seed-go:hover, #info .seed-go:focus-visible { border-color: var(--accent); color: var(--accent); }
+#info .seed-warn { color: var(--accent); }
+#info .seed-notes summary { cursor: pointer; font-size: 12.5px; color: var(--muted); }
+#info .seed-notes ul { padding-left: 18px; margin: 6px 0; font-size: 12.5px; }

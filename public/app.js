@@ -1532,3 +1532,131 @@ renderTheme();
     setMun(n);
   }
 }
+
+// ------------------------------------------------------------------ dónde recoger semilla (fuente local más cercana)
+// Rodales no quemados del Mapa Forestal por especie, calculados por scripts/build_seed.py → api/<slug>.semillas.json.
+// Solo los incendios de SEED_SLUG (carpeta de fenix-data → slug de la API); para añadir otro, generar su fichero y añadirlo aquí.
+// Añade una capa (casilla en «Límites») y una sección en la ficha del punto, sin tocar el resto del visor.
+const SEED_SLUG = { vallduixo: 'espada' };
+const SEED_COLOR = { suber: '#d95f02', rotundifolia: '#00582a', faginea: '#4d9221', pyrenaica: '#8c6d31', ceratonia: '#b8860b',
+  olea: '#6b8e23', thurifera: '#9c8c4a', pinaster: '#1b9e77', halepensis: '#66a61e' };
+const seed = { data: null, layer: null, byId: new Map() };
+if (SEED_SLUG[F.dataDir]) {
+  fetch(new URL(`api/${SEED_SLUG[F.dataDir]}.semillas.json`, import.meta.url))
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => { if (d) seedInit(d); })
+    .catch(() => {});
+}
+// nombre científico (con enlace a Wikipedia si la tabla de enlaces lo tiene) y nombre común
+function seedName(k) {
+  const sp = seed.data.especies[k];
+  const wk = typeof WIKI_ART !== 'undefined' && WIKI_ART[sp.cientifico] && typeof wikiLink === 'function';
+  return `${wk ? wikiLink(sp.cientifico, `<i>${sp.cientifico}</i>`) : `<i>${esc(sp.cientifico)}</i>`} <span class="muted">(${esc(sp.comun)})</span>`;
+}
+function seedPopup(p) {
+  const sp = seed.data.especies;
+  return `<b>Rodal no quemado</b> · ${fmt(p.ha, 1)} ha<br><small>${p.especies.map((k) => `<i>${esc(sp[k].cientifico)}</i>${p.dominante.includes(k) ? ' (principal)' : ''}`).join(', ')}</small>`
+    + `<br><small>MFE: ${esc(p.mfe)}</small><br><small>${[p.municipio, p.altitud_m != null && `${fmt(p.altitud_m)} m`, seed.data.sustratos[p.sustrato]].filter(Boolean).map(esc).join(' · ')}</small>`
+    + `${p.isla_no_quemada ? '<br><small>Isla no quemada dentro del perímetro</small>' : ''}`
+    + `${p.parque_natural ? `<br><small>${esc(p.parque_natural)}: recoger necesita autorización</small>` : ''}`
+    + `<br><small>${p.monte_publico ? `Monte público ${esc(p.monte_publico.nombre || '')}${p.monte_publico.numero ? ` nº ${esc(p.monte_publico.numero)}` : ''}` : 'Fuera de monte público (probablemente privado): pedir permiso'}</small>`;
+}
+function seedInit(d) {
+  seed.data = d;
+  seed.layer = L.geoJSON(d.rodales, {
+    pane: 'vec',
+    style: (f) => { const c = SEED_COLOR[f.properties.dominante[0] || f.properties.especies[0]] || '#555'; return { color: c, weight: 1.2, fillColor: c, fillOpacity: 0.35 }; },
+    onEachFeature: (f, l) => { seed.byId.set(f.properties.id, l); l.bindPopup(() => seedPopup(f.properties), { maxWidth: 280 }); },
+  });
+  vec.semillas = seed.layer;
+  vecOn.semillas = false;
+  const anchor = document.querySelector('[data-v="incendios"]')?.closest('label');
+  if (anchor) {
+    anchor.insertAdjacentHTML('afterend', `<label><input type="checkbox" data-v="semillas" id="seed-chk"> Rodales para recoger semilla (no quemados) <span class="sw" style="background:${SEED_COLOR.suber}"></span></label>
+      <small class="muted seed-key">${['suber', 'rotundifolia', 'faginea', 'ceratonia', 'olea', 'pinaster', 'halepensis'].filter((k) => d.rodales.features.some((f) => f.properties.especies[0] === k || f.properties.dominante[0] === k))
+        .map((k) => `<span class="sw" style="background:${SEED_COLOR[k]}"></span> ${esc(d.especies[k].comun.split(' o ')[0])}`).join(' · ')}. Pulsa un rodal para ver sus datos.</small>`);
+    $('#seed-chk').onchange = (e) => { vecOn.semillas = e.target.checked; syncVec(); };
+  }
+  // ficha del punto: se añade la sección cada vez que se rehace la ficha
+  const info = $('#info');
+  new MutationObserver(() => {
+    if (info.classList.contains('hidden') || $('.seed-sec', info) || !marker) return;
+    const html = seedSection(marker.getLatLng());
+    if (html) ($('.act', info) ? [...info.querySelectorAll('.act')][0] : info.lastElementChild)?.insertAdjacentHTML('afterend', html);
+  }).observe(info, { childList: true });
+  info.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-seed]');
+    if (b) { e.preventDefault(); seedFly(+b.dataset.seed); }
+  });
+}
+// distancia (m) de un punto al borde de un polígono (proyección equirectangular local; 0 si está dentro)
+function seedDist(ll, g) {
+  const kx = 111320 * Math.cos((ll.lat * Math.PI) / 180), ky = 110540;
+  const px = ll.lng * kx, py = ll.lat * ky;
+  const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+  let best = Infinity, bp = null;
+  for (const poly of polys) {
+    if (inFeature([ll.lng, ll.lat], { type: 'Polygon', coordinates: poly })) return { d: 0, at: [ll.lat, ll.lng] };
+    for (const ring of poly) {
+      for (let i = 1; i < ring.length; i++) {
+        const ax = ring[i - 1][0] * kx, ay = ring[i - 1][1] * ky, bx = ring[i][0] * kx, by = ring[i][1] * ky;
+        const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+        const t = l2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0;
+        const qx = ax + t * dx, qy = ay + t * dy, dd = Math.hypot(px - qx, py - qy);
+        if (dd < best) { best = dd; bp = [qy / ky, qx / kx]; }
+      }
+    }
+  }
+  return { d: best, at: bp };
+}
+function seedSection(ll) {
+  const i = pixelAt(ll);
+  if (i < 0 || !seed.data) return '';
+  const keys = seed.data.especies_por_potencial[G.pot[i]] || [];
+  if (!keys.length) return '';
+  const grp = seed.data.grupos_sustrato;
+  const zg = grp[G.sub[i]];
+  const alt = G.elev[i] * (meta.elev_step || 5) + (meta.elev_offset || 0);
+  const tol = seed.data.tolerancia_altitud_m;
+  const rows = keys.map((k) => {
+    let strict = null, any = null;
+    for (const f of seed.data.rodales.features) {
+      const p = f.properties;
+      if (!p.especies.includes(k)) continue;
+      const { d, at } = seedDist(ll, f.geometry);
+      const rank = d - (p.dominante.includes(k) ? 300 : 0) + (p.ha < 2 ? 500 : 0);   // como build_seed.py: mejor si la especie es la principal y el rodal no es diminuto
+      const ok = (!zg || !grp[p.sustrato] || grp[p.sustrato] === zg) && (p.altitud_m == null || Math.abs(p.altitud_m - alt) <= tol);
+      if (!any || rank < any.rank) any = { rank, d, at, p };
+      if (ok && (!strict || rank < strict.rank)) strict = { rank, d, at, p };
+    }
+    const r = strict || any;
+    if (!r) return `<li>${seedName(k)}: sin rodales no quemados en ${seed.data.radio_km} km.</li>`;
+    const p = r.p;
+    const tags = [p.isla_no_quemada && 'isla no quemada', p.parque_natural && 'Parque Natural', p.monte_publico ? 'monte público' : 'privado'].filter(Boolean);
+    return `<li>${seedName(k)}<br><b>${r.d < 50 ? 'aquí mismo' : `a ${fmt(r.d / 1000, 1)} km`}</b> · ${fmt(p.ha, 1)} ha${p.municipio ? ` · ${esc(p.municipio)}` : ''} · ${tags.join(' · ')}
+      ${strict ? '' : `<br><small class="seed-warn">Ninguno con el mismo tipo de suelo y ±${tol} m de altitud en ${seed.data.radio_km} km: es el más cercano (${esc(seed.data.sustratos[p.sustrato])}, ${p.altitud_m != null ? `${fmt(p.altitud_m)} m` : 's/d'}).</small>`}
+      <br><button type="button" class="seed-go" data-seed="${p.id}" data-lat="${r.at[0]}" data-lng="${r.at[1]}">Ver en el mapa</button></li>`;
+  });
+  return `<div class="act seed-sec"><b>Dónde recoger semilla</b> <small class="muted">rodal no quemado más cercano de cada especie</small>
+    <ul class="seed-list">${rows.join('')}</ul>
+    <details class="seed-notes"><summary>Antes de recoger</summary><ul>${seed.data.avisos.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>
+    <small class="muted">Mapa Forestal de España (ICV), sustrato del IGME y altitud del Copernicus DEM. Cálculo propio, no oficial.</small></details></div>`;
+}
+function seedFly(id) {
+  const l = seed.byId.get(id);
+  if (!l) return;
+  vecOn.semillas = true;
+  const chk = $('#seed-chk');
+  if (chk) chk.checked = true;
+  syncVec();
+  if (MOBILE.matches) closeInfo();
+  // en escritorio la ficha tapa la derecha del mapa: el rodal se centra en el hueco libre
+  const info = $('#info');
+  const pr = !MOBILE.matches && !info.classList.contains('hidden') ? info.offsetWidth + 40 : 40;
+  map.flyToBounds(l.getBounds(), { maxZoom: 15, paddingTopLeft: [40, 60], paddingBottomRight: [pr, 40], duration: 0.8 });
+  map.once('moveend', () => {
+    l.setStyle({ weight: 4 });
+    l.openPopup();
+    setTimeout(() => seed.layer.resetStyle(l), 4000);
+  });
+}

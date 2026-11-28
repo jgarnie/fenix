@@ -19,6 +19,10 @@ Las cifras de cada versión pueden cambiar en la siguiente si se corrige un dato
 - Enlaces a Wikipedia en español de cada tipo de vegetación y especie: leyendas de vegetación antes del incendio y de la
   vegetación que debería haber, especies de cada serie (leyenda, ficha del punto y pestaña Cómo) y tabla de árboles quemados.
   Tabla única en `app.js` (`WIKI_ART`, `WIKI_VEG`); se abren en otra pestaña y no despliegan la fila de la leyenda.
+- «Dónde recoger semilla» (Espadà): para cada zona prioritaria (también las de reincendio) y cada especie arbórea de su vegetación
+  potencial, el rodal no quemado más cercano del Mapa Forestal (fuera del perímetro o isla no quemada, hasta 20 km), prefiriendo el
+  mismo tipo de suelo y ±300 m de altitud. Sección en la ficha del punto, capa de rodales en «Límites», campo `semilla` en
+  `api/espada.prioridades.json` y en `zonas_prioritarias` del MCP. Nuevo `scripts/build_seed.py` → `api/espada.semillas.json`.
 
 ### Cambiado
 - Terminología: «rebrote observado» pasa a «recubrimiento observado» y el criterio del CEAM se describe como recubrimiento
